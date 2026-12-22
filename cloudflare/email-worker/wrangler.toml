@@ -1,0 +1,10 @@
+name = "sahaja-mail-worker"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+WEBHOOK_URL = "https://tempmail.sahaja-ai.my.id/api/webhook/mail"
+
+# Set secret via: wrangler secret put WEBHOOK_SECRET
+# Jangan hardcode secret di wrangler.toml
+

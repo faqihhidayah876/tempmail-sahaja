@@ -1,9 +1,55 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+/* Thin Gmail-style scrollbars */
+.gmail-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(95, 99, 104, 0.35) transparent;
+}
+
+.gmail-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.gmail-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.gmail-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(95, 99, 104, 0.3);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+.gmail-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(95, 99, 104, 0.55);
+}
+
+.dark .gmail-scroll {
+    scrollbar-color: rgba(154, 160, 166, 0.35) transparent;
+}
+
+.dark .gmail-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(154, 160, 166, 0.3);
+}
+
+.dark .gmail-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(154, 160, 166, 0.55);
 }

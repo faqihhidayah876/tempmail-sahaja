@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'webhook_mail' => [
+        'secret' => env('WEBHOOK_MAIL_SECRET'),
+    ],
+
 ];

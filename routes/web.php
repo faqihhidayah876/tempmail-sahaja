@@ -1,7 +1,27 @@
 <?php
 
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MailboxController;
+use App\Http\Controllers\Admin\MessageController;
+use App\Http\Controllers\Web\MailAppController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::get('/', [MailAppController::class, 'index'])->name('home');
+
+Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('admin.login');
+Route::post('/admin/login', [AuthController::class, 'login'])
+    ->middleware('throttle:10,1')
+    ->name('admin.login.submit');
+Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
+
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/mailboxes', [MailboxController::class, 'index'])->name('mailboxes.index');
+    Route::get('/mailboxes/{mailbox}', [MailboxController::class, 'show'])->name('mailboxes.show');
+    Route::delete('/mailboxes/{mailbox}', [MailboxController::class, 'destroy'])->name('mailboxes.destroy');
+    Route::get('/compose', [MessageController::class, 'composeForm'])->name('compose');
+    Route::post('/compose/send', [MessageController::class, 'send'])->name('compose.send');
+    Route::delete('/emails/{email}', [MessageController::class, 'destroyEmail'])->name('emails.destroy');
+    Route::post('/purge', [DashboardController::class, 'manualPurge'])->name('purge');
 });
