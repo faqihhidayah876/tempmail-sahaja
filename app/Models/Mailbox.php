@@ -16,6 +16,15 @@ class Mailbox extends Model
         'address',
         'token',
         'lifespan',
+        'visibility',
+        'pin_hash',
+        'prefix_alias',
+        'telegram_chat_id',
+        'burn_after_read',
+        'extended_count',
+        'lookup_count',
+        'share_token',
+        'share_expires_at',
         'expires_at',
         'ip_created',
         'last_accessed_at',
@@ -26,13 +35,18 @@ class Mailbox extends Model
      */
     protected $hidden = [
         'token',
+        'pin_hash',
     ];
 
     /**
      * @var array<string, string>
      */
     protected $casts = [
+        'burn_after_read' => 'boolean',
+        'extended_count' => 'integer',
+        'lookup_count' => 'integer',
         'expires_at' => 'datetime',
+        'share_expires_at' => 'datetime',
         'last_accessed_at' => 'datetime',
     ];
 
@@ -46,6 +60,16 @@ class Mailbox extends Model
         return $this->expires_at !== null && $this->expires_at->isPast();
     }
 
+    public function isPrivate(): bool
+    {
+        return $this->visibility === 'private';
+    }
+
+    public function hasPin(): bool
+    {
+        return ! empty($this->pin_hash);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where(function (Builder $w) {
@@ -53,4 +77,3 @@ class Mailbox extends Model
         });
     }
 }
-

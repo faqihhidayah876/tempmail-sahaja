@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import QRCode from 'qrcode';
 
 const STORAGE_KEY = 'sahaja_mailboxes';
 const ACTIVE_KEY = 'sahaja_active_token';
@@ -8,19 +9,75 @@ window.mailApp = () => ({
     activeToken: null,
     darkMode: false,
     showGenerateModal: false,
-    selectedLifespan: '1d',
+    showLookupModal: false,
+    showSettingsModal: false,
+    showShareModal: false,
+    showInternalComposeModal: false,
     showSwitcher: false,
     showMobileSidebar: false,
-    loading: false,
+
+    // Generate form
+    selectedLifespan: '1d',
+    newVisibility: 'public',
+    newPin: '',
+    newBurnAfterRead: false,
     generating: false,
-    currentFolder: 'inbox', // inbox | starred | trash
+
+    // Lookup form
+    lookupAddress: '',
+    lookupPin: '',
+    lookupNeedsPin: false,
+    lookupLoading: false,
+    lookupError: '',
+
+    // Settings form
+    settingsVisibility: 'public',
+    settingsPin: '',
+    settingsBurnAfterRead: false,
+    extendLifespan: '1d',
+    settingsSaving: false,
+
+    // Share modal
+    shareUrl: '',
+    shareExpiresAt: '',
+    shareLoading: false,
+
+    // Internal compose
+    internalTo: '',
+    internalSubject: '',
+    internalBody: '',
+    internalSending: false,
+
+    // Inbox & Reading state
+    loading: false,
+    isFetchingInbox: false,
+    inboxAbortController: null,
+    currentFolder: 'inbox', // inbox | otp | promo | important | social | starred | trash
+    groupThreads: false,
     searchQuery: '',
     emails: [],
+    selectedIds: [],
     selectedEmail: null,
     mailboxInfo: null,
+    lastKnownEmailId: null,
     pollInterval: null,
+    invalidTokenNotified: false,
+
+    // AI & Cloud state
+    aiSummaryLoading: false,
+    aiSummaryResult: null,
+    aiPhishingLoading: false,
+    aiPhishingResult: null,
+    cloudSaving: false,
+
+    // Notifications
+    notificationsEnabled: false,
+
+    // Toast
     toastTimeout: null,
     toast: { show: false, message: '', type: 'info' },
+
+    // Custom Confirm Modal
     confirmModal: {
         show: false,
         title: '',
@@ -29,6 +86,45 @@ window.mailApp = () => ({
         cancelText: 'Batal',
         danger: true,
         onConfirm: null,
+    },
+
+    // Manual Copy Fallback Modal (no browser alert/prompt)
+    manualCopyModal: {
+        show: false,
+        title: 'Salin Manual (Ctrl+C)',
+        text: '',
+    },
+
+    async init() {
+        this.darkMode = localStorage.getItem('sahaja_dark') === '1';
+        this.notificationsEnabled =
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted' &&
+            localStorage.getItem('sahaja_notify') === '1';
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+
+        this.loadMailboxes();
+        this.activeToken = localStorage.getItem(ACTIVE_KEY);
+
+        if (!this.mailboxes.length) {
+            this.activeToken = null;
+            localStorage.removeItem(ACTIVE_KEY);
+            return;
+        }
+
+        if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
+            this.activeToken = this.mailboxes[0].token;
+            localStorage.setItem(ACTIVE_KEY, this.activeToken);
+        }
+
+        const ok = await this.loadMailboxInfo({ silent: false });
+        if (ok && this.activeToken) {
+            await this.loadInbox({ silent: true });
+            this.startPolling();
+        }
     },
 
     askConfirm({ title, message, confirmText = 'Ya, Lanjutkan', cancelText = 'Batal', danger = true, onConfirm }) {
@@ -54,24 +150,9 @@ window.mailApp = () => ({
         if (typeof cb === 'function') cb();
     },
 
-    init() {
-        this.darkMode = localStorage.getItem('sahaja_dark') === '1';
-        this.loadMailboxes();
-        this.activeToken = localStorage.getItem(ACTIVE_KEY);
-
-        if (!this.mailboxes.length) {
-            this.activeToken = null;
-            localStorage.removeItem(ACTIVE_KEY);
-        } else if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
-            this.activeToken = this.mailboxes[0].token;
-            localStorage.setItem(ACTIVE_KEY, this.activeToken);
-        }
-
-        if (this.activeToken) {
-            this.loadMailboxInfo();
-            this.loadInbox();
-            this.startPolling();
-        }
+    closeManualCopy() {
+        this.manualCopyModal.show = false;
+        this.manualCopyModal.text = '';
     },
 
     loadMailboxes() {
@@ -87,6 +168,73 @@ window.mailApp = () => ({
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.mailboxes));
     },
 
+    async copyTextToClipboard(text, successMsg = 'Disalin ke clipboard') {
+        if (!text) return false;
+
+        // 1. Modern Clipboard API in secure context
+        if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
+                await navigator.clipboard.writeText(text);
+                this.showToast(successMsg);
+                return true;
+            } catch {
+                // fall through to textarea fallback
+            }
+        }
+
+        // 2. Fallback textarea + execCommand('copy') for HTTP LAN / restricted browsers
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-9999px';
+            ta.style.left = '-9999px';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, 999999);
+            const copied = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (copied) {
+                this.showToast(successMsg);
+                return true;
+            }
+        } catch {
+            // fall through to custom modal
+        }
+
+        // 3. Final fallback: custom readonly modal
+        this.manualCopyModal = {
+            show: true,
+            title: 'Salin Manual (Ctrl+C)',
+            text,
+        };
+        return false;
+    },
+
+    async copyAddress(addr = null) {
+        const text = addr || this.mailboxInfo?.address || this.activeMailbox()?.address;
+        if (!text) return;
+        await this.copyTextToClipboard(text, 'Alamat disalin: ' + text);
+    },
+
+    async copyOtp(code) {
+        if (!code) return;
+        await this.copyTextToClipboard(code, 'OTP disalin: ' + code);
+    },
+
+    async copyToken() {
+        if (!this.activeToken) return;
+        await this.copyTextToClipboard(this.activeToken, 'Token mailbox disalin');
+    },
+
+    async copyShareLink() {
+        if (!this.shareUrl) return;
+        await this.copyTextToClipboard(this.shareUrl, 'Link share disalin');
+    },
+
     async apiFetch(path, options = {}) {
         const headers = {
             Accept: 'application/json',
@@ -98,7 +246,18 @@ window.mailApp = () => ({
 
         const res = await fetch(path, { ...options, headers });
         if (!res.ok) {
-            const err = await res.json().catch(() => ({ error: 'network' }));
+            let errBody = {};
+            try {
+                errBody = await res.json();
+            } catch {
+                errBody = { error: 'network', message: 'Koneksi bermasalah' };
+            }
+            const err = {
+                status: res.status,
+                error: errBody.error || 'request_failed',
+                message: errBody.message || 'Permintaan gagal',
+                has_pin: errBody.has_pin || false,
+            };
             throw err;
         }
 
@@ -109,47 +268,135 @@ window.mailApp = () => ({
         const chosen = lifespan || this.selectedLifespan || '1d';
         this.generating = true;
         try {
+            const payload = {
+                lifespan: chosen,
+                visibility: this.newVisibility || 'public',
+                burn_after_read: Boolean(this.newBurnAfterRead),
+            };
+            if (this.newVisibility === 'private' && this.newPin.trim().length >= 4) {
+                payload.pin = this.newPin.trim();
+            }
+
             const res = await fetch('/api/mailbox/generate', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     Accept: 'application/json',
                 },
-                body: JSON.stringify({ lifespan: chosen }),
+                body: JSON.stringify(payload),
             });
 
             if (!res.ok) {
-                throw await res.json().catch(() => ({ error: 'failed' }));
+                const err = await res.json().catch(() => ({ message: 'Gagal membuat mailbox' }));
+                throw err;
             }
 
             const data = await res.json();
-            this.mailboxes.unshift({
-                token: data.token,
-                address: data.address,
-                lifespan: data.lifespan,
-                expires_at: data.expires_at,
-                created_at: data.created_at,
-                unread: 0,
-            });
-            this.saveMailboxes();
+            this.adoptMailboxRecord(data);
 
-            this.activeToken = data.token;
-            localStorage.setItem(ACTIVE_KEY, this.activeToken);
             this.showGenerateModal = false;
             this.showMobileSidebar = false;
+            this.newPin = '';
+            this.newVisibility = 'public';
+            this.newBurnAfterRead = false;
+            this.invalidTokenNotified = false;
             this.currentFolder = 'inbox';
             this.searchQuery = '';
             this.emails = [];
+            this.selectedIds = [];
             this.selectedEmail = null;
+            this.lastKnownEmailId = null;
 
-            await this.loadMailboxInfo();
-            await this.loadInbox();
+            await this.loadMailboxInfo({ silent: true });
+            await this.loadInbox({ silent: true });
             this.startPolling();
             this.showToast('Mailbox dibuat: ' + data.address);
         } catch (e) {
-            this.showToast('Gagal membuat mailbox', 'error');
+            this.showToast(e?.message || 'Gagal membuat mailbox', 'error');
         } finally {
             this.generating = false;
+        }
+    },
+
+    adoptMailboxRecord(data) {
+        const existingIdx = this.mailboxes.findIndex((m) => m.token === data.token);
+        const entry = {
+            token: data.token,
+            address: data.address,
+            lifespan: data.lifespan,
+            visibility: data.visibility || 'public',
+            expires_at: data.expires_at,
+            created_at: data.created_at,
+            expired: false,
+            unread: 0,
+        };
+        if (existingIdx >= 0) {
+            this.mailboxes[existingIdx] = { ...this.mailboxes[existingIdx], ...entry };
+        } else {
+            this.mailboxes.unshift(entry);
+        }
+        this.saveMailboxes();
+        this.activeToken = data.token;
+        localStorage.setItem(ACTIVE_KEY, this.activeToken);
+    },
+
+    async submitLookup() {
+        const addr = this.lookupAddress.trim();
+        if (!addr) {
+            this.lookupError = 'Masukkan alamat email terlebih dahulu.';
+            return;
+        }
+
+        this.lookupLoading = true;
+        this.lookupError = '';
+        try {
+            const endpoint = this.lookupNeedsPin ? '/api/mailbox/lookup/verify-pin' : '/api/mailbox/lookup';
+            const body = this.lookupNeedsPin
+                ? { address: addr, pin: this.lookupPin.trim() }
+                : { address: addr, pin: this.lookupPin.trim() || undefined };
+
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify(body),
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                if (res.status === 403 && data.error === 'private_mailbox_requires_token_or_pin') {
+                    this.lookupNeedsPin = true;
+                    this.lookupError = data.has_pin
+                        ? 'Mailbox ini private. Masukkan PIN untuk membukanya.'
+                        : 'Mailbox ini bersifat private dan tidak memiliki PIN publik.';
+                    return;
+                }
+                this.lookupError = data.message || 'Mailbox tidak ditemukan atau sudah kedaluwarsa.';
+                return;
+            }
+
+            this.adoptMailboxRecord(data);
+            this.showLookupModal = false;
+            this.showMobileSidebar = false;
+            this.lookupAddress = '';
+            this.lookupPin = '';
+            this.lookupNeedsPin = false;
+            this.lookupError = '';
+            this.invalidTokenNotified = false;
+            this.currentFolder = 'inbox';
+            this.selectedEmail = null;
+            this.selectedIds = [];
+            this.emails = data.emails || [];
+
+            await this.loadMailboxInfo({ silent: true });
+            this.startPolling();
+            this.showToast('Inbox dibuka: ' + data.address);
+        } catch {
+            this.lookupError = 'Gagal menghubungi server.';
+        } finally {
+            this.lookupLoading = false;
         }
     },
 
@@ -158,14 +405,19 @@ window.mailApp = () => ({
         localStorage.setItem(ACTIVE_KEY, token);
         this.showSwitcher = false;
         this.showMobileSidebar = false;
+        this.invalidTokenNotified = false;
         this.currentFolder = 'inbox';
         this.searchQuery = '';
         this.emails = [];
+        this.selectedIds = [];
         this.selectedEmail = null;
+        this.lastKnownEmailId = null;
 
-        await this.loadMailboxInfo();
-        await this.loadInbox();
-        this.startPolling();
+        const ok = await this.loadMailboxInfo({ silent: false });
+        if (ok) {
+            await this.loadInbox({ silent: true });
+            this.startPolling();
+        }
     },
 
     removeMailbox(token) {
@@ -186,19 +438,18 @@ window.mailApp = () => ({
                 if (this.activeToken === token) {
                     this.activeToken = this.mailboxes[0]?.token || null;
                     this.selectedEmail = null;
+                    this.selectedIds = [];
                     this.emails = [];
                     this.mailboxInfo = null;
 
                     if (this.activeToken) {
                         localStorage.setItem(ACTIVE_KEY, this.activeToken);
-                        this.loadMailboxInfo();
-                        this.loadInbox();
+                        this.loadMailboxInfo({ silent: true }).then((ok) => {
+                            if (ok) this.loadInbox({ silent: true });
+                        });
                     } else {
                         localStorage.removeItem(ACTIVE_KEY);
-                        if (this.pollInterval) {
-                            clearInterval(this.pollInterval);
-                            this.pollInterval = null;
-                        }
+                        this.stopPolling();
                     }
                 }
                 this.showToast('Mailbox dihapus dari daftar');
@@ -206,47 +457,91 @@ window.mailApp = () => ({
         });
     },
 
-    async loadMailboxInfo() {
-        if (!this.activeToken) return;
+    async loadMailboxInfo({ silent = false } = {}) {
+        if (!this.activeToken) return false;
         try {
             this.mailboxInfo = await this.apiFetch('/api/mailbox/info');
+            this.invalidTokenNotified = false;
+
             const idx = this.mailboxes.findIndex((m) => m.token === this.activeToken);
             if (idx >= 0) {
                 this.mailboxes[idx].unread = this.mailboxInfo.counts.unread;
                 this.mailboxes[idx].expires_at = this.mailboxInfo.expires_at;
+                this.mailboxes[idx].address = this.mailboxInfo.address;
+                this.mailboxes[idx].visibility = this.mailboxInfo.visibility;
+                this.mailboxes[idx].expired = false;
                 this.saveMailboxes();
             }
+
+            this.settingsVisibility = this.mailboxInfo.visibility || 'public';
+            this.settingsBurnAfterRead = Boolean(this.mailboxInfo.burn_after_read);
+            return true;
         } catch (e) {
-            if (e.error === 'expired') {
-                this.showToast('Mailbox sudah kedaluwarsa', 'error');
-            } else if (e.error === 'invalid_token' || e.error === 'missing_token') {
-                this.handleInvalidToken();
+            if (e?.status === 401 || e?.status === 410 || e?.error === 'expired' || e?.error === 'invalid_token') {
+                this.handleInvalidToken(e.error || (e.status === 410 ? 'expired' : 'invalid_token'), silent);
+                return false;
             }
+            return false;
         }
     },
 
-    async loadInbox() {
+    async loadInbox({ silent = false, fromPoll = false } = {}) {
         if (!this.activeToken) return;
-        this.loading = true;
+        if (this.isFetchingInbox && fromPoll) return;
+
+        if (this.inboxAbortController) {
+            this.inboxAbortController.abort();
+        }
+        this.inboxAbortController = new AbortController();
+        this.isFetchingInbox = true;
+        if (!fromPoll) this.loading = true;
+
         try {
             const params = new URLSearchParams({ folder: this.currentFolder });
             if (this.searchQuery.trim()) {
                 params.set('search', this.searchQuery.trim());
             }
-            const data = await this.apiFetch('/api/mailbox/inbox?' + params.toString());
-            this.emails = data.emails || [];
+            if (this.groupThreads) {
+                params.set('group_threads', '1');
+            }
+
+            const data = await this.apiFetch('/api/mailbox/inbox?' + params.toString(), {
+                signal: this.inboxAbortController.signal,
+            });
+            const list = data.emails || [];
+
+            // Desktop/PWA notification on new incoming email during polling
+            if (fromPoll && this.currentFolder === 'inbox' && list.length > 0) {
+                const newest = list[0];
+                if (this.lastKnownEmailId !== null && newest.id !== this.lastKnownEmailId) {
+                    this.notifyNewEmail(newest);
+                }
+            }
+            if (this.currentFolder === 'inbox' && list.length > 0) {
+                this.lastKnownEmailId = list[0].id;
+            }
+
+            this.emails = list;
+            this.selectedIds = this.selectedIds.filter((id) => list.some((e) => e.id === id));
         } catch (e) {
-            if (e.error !== 'expired' && e.error !== 'invalid_token') {
-                this.showToast('Gagal memuat inbox', 'error');
+            if (e?.name === 'AbortError') return;
+            if (e?.status === 401 || e?.status === 410 || e?.error === 'expired' || e?.error === 'invalid_token') {
+                this.handleInvalidToken(e.error || (e.status === 410 ? 'expired' : 'invalid_token'), fromPoll);
+            } else if (!silent && !fromPoll) {
+                this.showToast('Koneksi bermasalah saat memuat inbox', 'error');
             }
         } finally {
+            this.isFetchingInbox = false;
             this.loading = false;
         }
     },
 
     async refreshAll() {
         if (!this.activeToken) return;
-        await Promise.all([this.loadMailboxInfo(), this.loadInbox()]);
+        const ok = await this.loadMailboxInfo({ silent: false });
+        if (ok) {
+            await this.loadInbox({ silent: false });
+        }
     },
 
     async openEmail(id) {
@@ -255,6 +550,16 @@ window.mailApp = () => ({
             const wasRead = existing ? existing.is_read : true;
             const data = await this.apiFetch('/api/mailbox/email/' + id);
             this.selectedEmail = data;
+            this.aiSummaryResult = data.ai_summary ? { ok: true, summary: data.ai_summary, cached: true } : null;
+            this.aiPhishingResult =
+                data.phishing_score !== null && data.phishing_score !== undefined
+                    ? {
+                          ok: true,
+                          score: data.phishing_score,
+                          level: data.phishing_score >= 60 ? 'high' : data.phishing_score >= 30 ? 'medium' : 'low',
+                          reasons: [],
+                      }
+                    : null;
 
             if (existing) {
                 existing.is_read = true;
@@ -268,7 +573,29 @@ window.mailApp = () => ({
                 }
             }
         } catch (e) {
-            this.showToast('Gagal membuka email', 'error');
+            if (e?.status === 401 || e?.status === 410) {
+                this.handleInvalidToken(e.error);
+            } else {
+                this.showToast('Gagal membuka email', 'error');
+            }
+        }
+    },
+
+    async closeSelectedEmail() {
+        const current = this.selectedEmail;
+        this.selectedEmail = null;
+        this.aiSummaryResult = null;
+        this.aiPhishingResult = null;
+
+        if (current && current.burn_after_read) {
+            try {
+                await this.apiFetch(`/api/mailbox/email/${current.id}/burn`, { method: 'POST' });
+                this.emails = this.emails.filter((e) => e.id !== current.id);
+                this.showToast('Email dihancurkan (Burn-After-Read)');
+                this.loadMailboxInfo({ silent: true });
+            } catch {
+                // ignore
+            }
         }
     },
 
@@ -285,8 +612,8 @@ window.mailApp = () => ({
             if (this.selectedEmail?.id === id) {
                 this.selectedEmail.is_starred = res.is_starred;
             }
-            this.loadMailboxInfo();
-        } catch (e) {
+            this.loadMailboxInfo({ silent: true });
+        } catch {
             this.showToast('Gagal memperbarui bintang', 'error');
         }
     },
@@ -295,12 +622,13 @@ window.mailApp = () => ({
         try {
             await this.apiFetch(`/api/mailbox/email/${id}`, { method: 'DELETE' });
             this.emails = this.emails.filter((e) => e.id !== id);
+            this.selectedIds = this.selectedIds.filter((x) => x !== id);
             if (this.selectedEmail?.id === id) {
                 this.selectedEmail = null;
             }
             this.showToast('Email dipindahkan ke Sampah');
-            this.loadMailboxInfo();
-        } catch (e) {
+            this.loadMailboxInfo({ silent: true });
+        } catch {
             this.showToast('Gagal menghapus email', 'error');
         }
     },
@@ -309,12 +637,13 @@ window.mailApp = () => ({
         try {
             await this.apiFetch(`/api/mailbox/email/${id}/restore`, { method: 'POST' });
             this.emails = this.emails.filter((e) => e.id !== id);
+            this.selectedIds = this.selectedIds.filter((x) => x !== id);
             if (this.selectedEmail?.id === id) {
                 this.selectedEmail = null;
             }
             this.showToast('Email dipulihkan ke Kotak Masuk');
-            this.loadMailboxInfo();
-        } catch (e) {
+            this.loadMailboxInfo({ silent: true });
+        } catch {
             this.showToast('Gagal memulihkan email', 'error');
         }
     },
@@ -330,12 +659,13 @@ window.mailApp = () => ({
                 try {
                     await this.apiFetch(`/api/mailbox/email/${id}/force`, { method: 'DELETE' });
                     this.emails = this.emails.filter((e) => e.id !== id);
+                    this.selectedIds = this.selectedIds.filter((x) => x !== id);
                     if (this.selectedEmail?.id === id) {
                         this.selectedEmail = null;
                     }
                     this.showToast('Email dihapus permanen');
-                    this.loadMailboxInfo();
-                } catch (e) {
+                    this.loadMailboxInfo({ silent: true });
+                } catch {
                     this.showToast('Gagal menghapus permanen', 'error');
                 }
             },
@@ -353,38 +683,350 @@ window.mailApp = () => ({
                 try {
                     await this.apiFetch('/api/mailbox/trash/empty', { method: 'DELETE' });
                     this.emails = [];
+                    this.selectedIds = [];
                     this.selectedEmail = null;
                     this.showToast('Sampah dikosongkan');
-                    this.loadMailboxInfo();
-                } catch (e) {
+                    this.loadMailboxInfo({ silent: true });
+                } catch {
                     this.showToast('Gagal mengosongkan sampah', 'error');
                 }
             },
         });
     },
 
+    toggleSelectAll() {
+        if (this.selectedIds.length === this.emails.length && this.emails.length > 0) {
+            this.selectedIds = [];
+        } else {
+            this.selectedIds = this.emails.map((e) => e.id);
+        }
+    },
+
+    toggleSelectId(id) {
+        if (this.selectedIds.includes(id)) {
+            this.selectedIds = this.selectedIds.filter((x) => x !== id);
+        } else {
+            this.selectedIds.push(id);
+        }
+    },
+
+    runBulk(action) {
+        if (!this.selectedIds.length) return;
+        const execute = async () => {
+            try {
+                await this.apiFetch('/api/mailbox/bulk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, ids: this.selectedIds }),
+                });
+                this.selectedIds = [];
+                this.showToast('Aksi massal selesai');
+                await this.loadMailboxInfo({ silent: true });
+                await this.loadInbox({ silent: true });
+            } catch {
+                this.showToast('Gagal menjalankan aksi massal', 'error');
+            }
+        };
+
+        if (action === 'force_delete') {
+            this.askConfirm({
+                title: 'Hapus Permanen Email Terpilih?',
+                message: `${this.selectedIds.length} email terpilih akan dihapus permanen.`,
+                confirmText: 'Hapus Permanen',
+                cancelText: 'Batal',
+                danger: true,
+                onConfirm: execute,
+            });
+        } else {
+            execute();
+        }
+    },
+
+    async saveSettings() {
+        this.settingsSaving = true;
+        try {
+            const payload = {
+                visibility: this.settingsVisibility,
+                burn_after_read: Boolean(this.settingsBurnAfterRead),
+            };
+            if (this.settingsPin.trim().length >= 4) {
+                payload.pin = this.settingsPin.trim();
+            }
+            await this.apiFetch('/api/mailbox/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            this.settingsPin = '';
+            await this.loadMailboxInfo({ silent: true });
+            this.showToast('Pengaturan mailbox disimpan');
+        } catch (e) {
+            this.showToast(e?.message || 'Gagal menyimpan pengaturan', 'error');
+        } finally {
+            this.settingsSaving = false;
+        }
+    },
+
+    async extendMailbox() {
+        try {
+            const res = await this.apiFetch('/api/mailbox/extend', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lifespan: this.extendLifespan }),
+            });
+            await this.loadMailboxInfo({ silent: true });
+            this.showToast(`Masa aktif diperpanjang (${res.extended_count}/${res.max_extend_count})`);
+        } catch (e) {
+            this.showToast(e?.message || 'Gagal memperpanjang masa aktif', 'error');
+        }
+    },
+
+    rotateMailboxAddress() {
+        this.askConfirm({
+            title: 'Rotasi Alamat Email?',
+            message: 'Alamat email akan diganti ke alamat acak baru. Email lama tetap tersimpan, namun alamat lama tidak lagi menerima pesan baru.',
+            confirmText: 'Ya, Rotasi',
+            cancelText: 'Batal',
+            danger: false,
+            onConfirm: async () => {
+                try {
+                    const res = await this.apiFetch('/api/mailbox/rotate', { method: 'POST' });
+                    await this.loadMailboxInfo({ silent: true });
+                    this.showToast('Alamat baru: ' + res.address);
+                } catch {
+                    this.showToast('Gagal merotasi alamat', 'error');
+                }
+            },
+        });
+    },
+
+    async openShareModal() {
+        this.showShareModal = true;
+        this.shareLoading = true;
+        try {
+            const res = await this.apiFetch('/api/mailbox/share', { method: 'POST' });
+            this.shareUrl = res.share_url;
+            this.shareExpiresAt = res.share_expires_at;
+            this.$nextTick(() => {
+                const canvas = document.getElementById('shareQrCanvas');
+                if (canvas && this.shareUrl) {
+                    QRCode.toCanvas(canvas, this.shareUrl, { width: 180, margin: 1 }).catch(() => {});
+                }
+            });
+        } catch {
+            this.showToast('Gagal membuat link share', 'error');
+        } finally {
+            this.shareLoading = false;
+        }
+    },
+
+    async downloadAttachment(emailId, index, filename) {
+        try {
+            const res = await fetch(`/api/mailbox/email/${emailId}/attachment/${index}`, {
+                headers: { 'X-Mailbox-Token': this.activeToken },
+            });
+            if (!res.ok) throw new Error('Download failed');
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename || 'attachment';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch {
+            this.showToast('Gagal mengunduh lampiran', 'error');
+        }
+    },
+
+    async runAiSummarize() {
+        if (!this.selectedEmail) return;
+        this.aiSummaryLoading = true;
+        try {
+            this.aiSummaryResult = await this.apiFetch(`/api/mailbox/email/${this.selectedEmail.id}/ai/summarize`, {
+                method: 'POST',
+            });
+        } catch {
+            this.aiSummaryResult = { ok: false, message: 'Gagal menghubungi layanan AI.' };
+        } finally {
+            this.aiSummaryLoading = false;
+        }
+    },
+
+    async runAiPhishing() {
+        if (!this.selectedEmail) return;
+        this.aiPhishingLoading = true;
+        try {
+            this.aiPhishingResult = await this.apiFetch(`/api/mailbox/email/${this.selectedEmail.id}/ai/phishing`, {
+                method: 'POST',
+            });
+        } catch {
+            this.aiPhishingResult = { ok: false, message: 'Gagal menjalankan pemeriksaan phishing.' };
+        } finally {
+            this.aiPhishingLoading = false;
+        }
+    },
+
+    async saveEmailToCloud() {
+        if (!this.selectedEmail) return;
+        this.cloudSaving = true;
+        try {
+            const res = await this.apiFetch(`/api/mailbox/email/${this.selectedEmail.id}/save-to-cloud`, {
+                method: 'POST',
+            });
+            this.showToast(res.message || 'Tersimpan');
+            if (res.fallback_download) {
+                const content = `Subject: ${this.selectedEmail.subject}\nFrom: ${this.selectedEmail.sender_email}\nDate: ${this.selectedEmail.received_at}\n\n${this.selectedEmail.body_text || this.selectedEmail.body_html || ''}`;
+                const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `email-${this.selectedEmail.id}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            }
+        } catch {
+            this.showToast('Gagal menyimpan ke Cloud Sahaja', 'error');
+        } finally {
+            this.cloudSaving = false;
+        }
+    },
+
+    async sendInternalEmail() {
+        if (!this.internalTo.trim() || !this.internalSubject.trim() || !this.internalBody.trim()) {
+            this.showToast('Lengkapi semua kolom pesan internal', 'error');
+            return;
+        }
+        this.internalSending = true;
+        try {
+            await this.apiFetch('/api/mailbox/send-internal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    to_address: this.internalTo.trim(),
+                    subject: this.internalSubject.trim(),
+                    body: this.internalBody.trim(),
+                }),
+            });
+            this.showInternalComposeModal = false;
+            this.internalTo = '';
+            this.internalSubject = '';
+            this.internalBody = '';
+            this.showToast('Pesan internal terkirim');
+        } catch (e) {
+            this.showToast(e?.message || 'Gagal mengirim pesan internal', 'error');
+        } finally {
+            this.internalSending = false;
+        }
+    },
+
+    async toggleNotifications() {
+        if (typeof Notification === 'undefined') {
+            this.showToast('Browser ini tidak mendukung notifikasi', 'error');
+            return;
+        }
+        if (this.notificationsEnabled) {
+            this.notificationsEnabled = false;
+            localStorage.setItem('sahaja_notify', '0');
+            this.showToast('Notifikasi dimatikan');
+            return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+            this.notificationsEnabled = true;
+            localStorage.setItem('sahaja_notify', '1');
+            this.showToast('Notifikasi browser diaktifkan');
+        } else {
+            this.showToast('Izin notifikasi ditolak browser', 'error');
+        }
+    },
+
+    notifyNewEmail(email) {
+        if (!this.notificationsEnabled || document.visibilityState === 'visible') return;
+        try {
+            new Notification('Email baru di SAHAJA Mail', {
+                body: `${email.sender_name || email.sender_email} — ${email.subject}`,
+                icon: 'https://cdn.dbimg.app/M4mw49WL.png',
+            });
+        } catch {
+            // ignore
+        }
+    },
+
     setFolder(folder) {
         this.currentFolder = folder;
         this.selectedEmail = null;
+        this.selectedIds = [];
         this.showMobileSidebar = false;
-        this.loadInbox();
+        this.loadInbox({ silent: false });
+    },
+
+    toggleThreads() {
+        this.groupThreads = !this.groupThreads;
+        this.loadInbox({ silent: true });
     },
 
     startPolling() {
-        if (this.pollInterval) clearInterval(this.pollInterval);
+        this.stopPolling();
         this.pollInterval = setInterval(() => {
             if (document.visibilityState === 'visible' && this.activeToken) {
-                this.loadInbox();
-                this.loadMailboxInfo();
+                this.loadInbox({ silent: true, fromPoll: true });
+                this.loadMailboxInfo({ silent: true });
             }
         }, 30000);
     },
 
-    handleInvalidToken() {
-        this.showToast('Token mailbox tidak valid atau sudah dihapus', 'error');
+    stopPolling() {
+        if (this.pollInterval) {
+            clearInterval(this.pollInterval);
+            this.pollInterval = null;
+        }
+    },
+
+    handleInvalidToken(reason = 'expired', silent = false) {
+        this.stopPolling();
+        const failedToken = this.activeToken;
+
+        if (reason === 'expired') {
+            const idx = this.mailboxes.findIndex((m) => m.token === failedToken);
+            if (idx >= 0) {
+                this.mailboxes[idx].expired = true;
+                this.saveMailboxes();
+            }
+        } else {
+            this.mailboxes = this.mailboxes.filter((m) => m.token !== failedToken);
+            this.saveMailboxes();
+        }
+
+        // Try fallback to another non-expired mailbox in localStorage
+        const fallback = this.mailboxes.find((m) => m.token !== failedToken && !m.expired && !this.isMailboxExpired(m));
+
         this.mailboxInfo = null;
         this.emails = [];
+        this.selectedIds = [];
         this.selectedEmail = null;
+
+        if (!this.invalidTokenNotified && !silent) {
+            this.invalidTokenNotified = true;
+            this.showToast('Sesi mailbox kedaluwarsa. Silakan pilih/buat mailbox baru.', 'error');
+        }
+
+        if (fallback) {
+            this.activeToken = fallback.token;
+            localStorage.setItem(ACTIVE_KEY, this.activeToken);
+            this.loadMailboxInfo({ silent: true }).then((ok) => {
+                if (ok) {
+                    this.loadInbox({ silent: true });
+                    this.startPolling();
+                }
+            });
+        } else {
+            this.activeToken = null;
+            localStorage.removeItem(ACTIVE_KEY);
+        }
     },
 
     showToast(message, type = 'info') {
@@ -393,17 +1035,6 @@ window.mailApp = () => ({
         this.toastTimeout = setTimeout(() => {
             this.toast.show = false;
         }, 2800);
-    },
-
-    async copyAddress(addr = null) {
-        const text = addr || this.mailboxInfo?.address || this.activeMailbox()?.address;
-        if (!text) return;
-        try {
-            await navigator.clipboard.writeText(text);
-            this.showToast('Alamat disalin: ' + text);
-        } catch {
-            this.showToast('Gagal menyalin alamat', 'error');
-        }
     },
 
     toggleDarkMode() {
@@ -416,7 +1047,9 @@ window.mailApp = () => ({
     },
 
     isMailboxExpired(m) {
-        if (!m || !m.expires_at) return false;
+        if (!m) return false;
+        if (m.expired) return true;
+        if (!m.expires_at) return false;
         return new Date(m.expires_at).getTime() < Date.now();
     },
 
@@ -454,9 +1087,16 @@ window.mailApp = () => ({
     },
 
     folderTitle() {
-        if (this.currentFolder === 'starred') return 'Berbintang';
-        if (this.currentFolder === 'trash') return 'Sampah';
-        return 'Kotak Masuk';
+        const map = {
+            inbox: 'Kotak Masuk',
+            otp: 'OTP',
+            promo: 'Promo',
+            important: 'Penting',
+            social: 'Sosial',
+            starred: 'Berbintang',
+            trash: 'Sampah',
+        };
+        return map[this.currentFolder] || 'Kotak Masuk';
     },
 
     buildSrcdoc(email) {

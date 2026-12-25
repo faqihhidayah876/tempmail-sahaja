@@ -1,17 +1,19 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full" x-data="{ ...mailApp(), showMobileSearch: false }" x-init="init()" :class="{ 'dark': darkMode }">
+<html lang="id" class="h-full" x-data="mailApp()" x-init="init()" :class="{ 'dark': darkMode }">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b57d0">
     <title>SAHAJA Mail — Temporary Email</title>
     <link rel="icon" type="image/png" href="https://cdn.dbimg.app/M4mw49WL.png">
+    <link rel="manifest" href="/manifest.webmanifest">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden overflow-x-hidden bg-[#f6f8fc] dark:bg-[#1f1f1f] text-[#1f1f1f] dark:text-[#e3e3e3] font-sans antialiased">
 
-    <!-- Topbar (Gmail 64px Header) -->
-    <header class="h-16 shrink-0 sticky top-0 z-30 bg-[#f6f8fc] dark:bg-[#1f1f1f] px-2 md:px-4 flex items-center gap-2 md:gap-4">
-        <!-- Left: Hamburger + Logo -->
+    <!-- Topbar (Desktop Gmail 64px + Mobile Gmail Pill Search Bar) -->
+    <header class="h-16 shrink-0 sticky top-0 z-30 bg-[#f6f8fc] dark:bg-[#1f1f1f] px-2 md:px-4 flex items-center gap-1.5 md:gap-4">
+        <!-- Left: Hamburger (Mobile) + Logo (Desktop) -->
         <div class="flex items-center gap-1 md:gap-2 shrink-0 md:w-60">
             <button
                 type="button"
@@ -24,36 +26,36 @@
                 </svg>
             </button>
 
-            <a href="/" class="h-12 flex items-center overflow-hidden shrink-0" aria-label="SAHAJA Mail">
+            <a href="/" class="hidden md:flex h-12 items-center overflow-hidden shrink-0" aria-label="SAHAJA Mail">
                 <img
                     src="https://cdn.dbimg.app/4Ovs1cD1.png"
                     alt="logo-samping-tempmail-sahaja.png"
-                    class="h-32 sm:h-40 w-auto max-w-none object-contain -mx-3 sm:-mx-4"
+                    class="h-36 lg:h-40 w-auto max-w-none object-contain -mx-4"
                 >
             </a>
         </div>
 
-        <!-- Center: Gmail Pill Search Bar (Desktop >= md) -->
-        <div class="hidden md:flex flex-1 justify-start px-1 min-w-0">
-            <div class="w-full max-w-[720px] h-12 rounded-full bg-[#eaf1fb] dark:bg-[#2d2e30] hover:bg-[#dde3ea] dark:hover:bg-[#35373a] focus-within:bg-white dark:focus-within:bg-[#303134] focus-within:shadow-md flex items-center px-4 gap-3 transition">
-                <svg class="w-5 h-5 text-[#444746] dark:text-[#9aa0a6] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <!-- Center: Gmail Pill Search Bar (Mobile + Desktop) -->
+        <div class="flex-1 flex justify-start min-w-0">
+            <div class="w-full md:max-w-[720px] h-11 md:h-12 rounded-full bg-[#eaf1fb] dark:bg-[#2d2e30] hover:bg-[#dde3ea] dark:hover:bg-[#35373a] focus-within:bg-white dark:focus-within:bg-[#303134] focus-within:shadow-md flex items-center px-3.5 md:px-4 gap-2.5 md:gap-3 transition">
+                <svg class="w-4 h-4 md:w-5 md:h-5 text-[#444746] dark:text-[#9aa0a6] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/>
                 </svg>
                 <input
                     type="text"
                     x-model="searchQuery"
-                    @input.debounce.300ms="loadInbox()"
-                    @keydown.enter="loadInbox()"
-                    placeholder="Telusuri email"
-                    class="bg-transparent border-0 outline-none flex-1 min-w-0 text-[15px] text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6]"
+                    @input.debounce.350ms="loadInbox({ silent: true })"
+                    @keydown.enter="loadInbox({ silent: false })"
+                    placeholder="Telusuri dalam email (from:, subject:, has:attachment)"
+                    class="bg-transparent border-0 outline-none flex-1 min-w-0 text-sm md:text-[15px] text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6]"
                 >
                 <button
                     type="button"
                     x-show="searchQuery.length > 0"
                     x-cloak
-                    @click="searchQuery = ''; loadInbox()"
+                    @click="searchQuery = ''; loadInbox({ silent: true })"
                     title="Bersihkan pencarian"
-                    class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+                    class="h-7 w-7 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
                 >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -62,33 +64,16 @@
             </div>
         </div>
 
-        <!-- Mobile spacer -->
-        <div class="flex-1 md:hidden"></div>
-
         <!-- Right Actions -->
         <div class="flex items-center gap-1 md:gap-1.5 shrink-0">
-            <!-- Mobile search toggle -->
-            <button
-                type="button"
-                x-show="activeToken"
-                x-cloak
-                @click="showMobileSearch = !showMobileSearch"
-                title="Cari email"
-                class="md:hidden h-10 w-10 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#2d2e30] transition cursor-pointer"
-            >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/>
-                </svg>
-            </button>
-
-            <!-- Refresh -->
+            <!-- Refresh (Desktop) -->
             <button
                 type="button"
                 x-show="activeToken"
                 x-cloak
                 @click="refreshAll()"
                 title="Muat ulang"
-                class="h-10 w-10 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#2d2e30] transition cursor-pointer"
+                class="hidden md:flex h-10 w-10 rounded-full items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#2d2e30] transition cursor-pointer"
             >
                 <svg class="w-5 h-5" :class="loading && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -110,25 +95,26 @@
                 </svg>
             </button>
 
-            <!-- Mailbox Switcher Pill -->
+            <!-- Mailbox Switcher (Mobile circular avatar / Desktop full pill) -->
             <div class="relative" @click.outside="showSwitcher = false">
                 <button
                     type="button"
                     @click="showSwitcher = !showSwitcher"
-                    class="h-10 md:h-11 px-2.5 md:px-3.5 rounded-full bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] hover:shadow-md flex items-center gap-2 max-w-[165px] sm:max-w-[230px] md:max-w-[280px] transition cursor-pointer"
+                    class="h-10 w-10 md:w-auto md:h-11 md:px-3.5 rounded-full bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] hover:shadow-md flex items-center justify-center md:justify-start gap-2 md:max-w-[270px] transition cursor-pointer"
+                    title="Ganti Mailbox"
                 >
                     <span
-                        class="h-6 w-6 rounded-full bg-[#1a73e8] text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
+                        class="h-7 w-7 md:h-6 md:w-6 rounded-full bg-[#1a73e8] text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
                         x-text="activeToken ? initials(mailboxInfo?.address || activeMailbox()?.address || 'M') : 'M'"
                     ></span>
-                    <span class="truncate text-xs sm:text-sm md:text-[14px] font-medium text-[#1f1f1f] dark:text-[#e3e3e3]" x-text="mailboxInfo?.address || activeMailbox()?.address || 'Pilih Mailbox'"></span>
+                    <span class="hidden md:inline truncate text-[14px] font-medium text-[#1f1f1f] dark:text-[#e3e3e3]" x-text="mailboxInfo?.address || activeMailbox()?.address || 'Pilih Mailbox'"></span>
                     <span
                         x-show="(mailboxInfo?.counts?.unread || 0) > 0"
                         x-cloak
                         x-text="mailboxInfo?.counts?.unread"
-                        class="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#0b57d0] text-white shrink-0"
+                        class="hidden md:inline px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#0b57d0] text-white shrink-0"
                     ></span>
-                    <svg class="w-4 h-4 shrink-0 text-[#5f6368] dark:text-[#9aa0a6]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <svg class="hidden md:block w-4 h-4 shrink-0 text-[#5f6368] dark:text-[#9aa0a6]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                     </svg>
                 </button>
@@ -142,14 +128,23 @@
                 >
                     <div class="px-3 py-2 flex items-center justify-between border-b border-[#f1f3f4] dark:border-[#3c4043]">
                         <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6]">Mailbox Saya</span>
-                        <button
-                            type="button"
-                            x-show="mailboxInfo?.address"
-                            @click="copyAddress()"
-                            class="text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:underline cursor-pointer"
-                        >
-                            Salin Aktif
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="showSwitcher = false; showLookupModal = true"
+                                class="text-xs font-medium text-[#5f6368] dark:text-[#c4c7c5] hover:underline cursor-pointer"
+                            >
+                                Cek Alamat
+                            </button>
+                            <button
+                                type="button"
+                                x-show="mailboxInfo?.address"
+                                @click="copyAddress()"
+                                class="text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:underline cursor-pointer"
+                            >
+                                Salin Aktif
+                            </button>
+                        </div>
                     </div>
 
                     <div class="max-h-64 overflow-y-auto gmail-scroll divide-y divide-[#f1f3f4] dark:divide-[#3c4043] my-1">
@@ -164,8 +159,9 @@
                             >
                                 <div class="min-w-0 flex-1">
                                     <div class="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="m.address"></div>
-                                    <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+                                    <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] flex items-center gap-1.5">
                                         <span x-text="formatExpiry(m.expires_at)" :class="isMailboxExpired(m) && 'text-red-500 font-medium'"></span>
+                                        <span x-show="m.visibility === 'private'" class="px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 text-[10px]">Private</span>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
@@ -199,7 +195,7 @@
                         </template>
                     </div>
 
-                    <div class="pt-2 border-t border-[#f1f3f4] dark:border-[#3c4043]">
+                    <div class="pt-2 border-t border-[#f1f3f4] dark:border-[#3c4043] flex flex-col gap-1.5">
                         <button
                             type="button"
                             @click="showSwitcher = false; showGenerateModal = true"
@@ -207,43 +203,17 @@
                         >
                             + Buat Mailbox Baru
                         </button>
+                        <button
+                            type="button"
+                            @click="toggleNotifications()"
+                            class="w-full py-1.5 px-3 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#3c4043] transition cursor-pointer"
+                            x-text="notificationsEnabled ? 'Notifikasi Browser: Aktif' : 'Aktifkan Notifikasi Browser'"
+                        ></button>
                     </div>
                 </div>
             </div>
         </div>
     </header>
-
-    <!-- Mobile Collapsible Search Bar -->
-    <div
-        x-show="showMobileSearch && activeToken"
-        x-cloak
-        x-transition
-        class="md:hidden px-3 pb-2.5 bg-[#f6f8fc] dark:bg-[#1f1f1f] shrink-0"
-    >
-        <div class="w-full h-11 rounded-full bg-[#eaf1fb] dark:bg-[#2d2e30] focus-within:bg-white dark:focus-within:bg-[#303134] focus-within:shadow flex items-center px-3.5 gap-2.5 transition">
-            <svg class="w-4 h-4 text-[#444746] dark:text-[#9aa0a6] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/>
-            </svg>
-            <input
-                type="text"
-                x-model="searchQuery"
-                @input.debounce.300ms="loadInbox()"
-                @keydown.enter="loadInbox()"
-                placeholder="Cari email atau pengirim..."
-                class="bg-transparent border-0 outline-none flex-1 min-w-0 text-sm text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6]"
-            >
-            <button
-                type="button"
-                x-show="searchQuery.length > 0"
-                @click="searchQuery = ''; loadInbox()"
-                class="p-1 text-[#5f6368] dark:text-[#9aa0a6]"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-    </div>
 
     <!-- Main Shell (Sidebar + Rounded White Main Card) -->
     <div class="flex-1 min-h-0 flex relative overflow-hidden">
@@ -283,8 +253,8 @@
                 </button>
             </div>
 
-            <!-- Gmail Compose-style "Mailbox Baru" Button -->
-            <div class="px-3 pt-2 pb-4 shrink-0">
+            <!-- Primary Actions -->
+            <div class="px-3 pt-2 pb-3 flex flex-col gap-2 shrink-0">
                 <button
                     type="button"
                     @click="showGenerateModal = true; showMobileSidebar = false"
@@ -295,74 +265,123 @@
                     </svg>
                     <span>Mailbox Baru</span>
                 </button>
+
+                <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        @click="showLookupModal = true; showMobileSidebar = false"
+                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
+                    >
+                        Cek Inbox
+                    </button>
+                    <button
+                        type="button"
+                        x-show="activeToken"
+                        x-cloak
+                        @click="showInternalComposeModal = true; showMobileSidebar = false"
+                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
+                    >
+                        Kirim Internal
+                    </button>
+                </div>
             </div>
 
-            <!-- Folder Navigation Pills -->
+            <!-- Folder & Label Navigation Pills -->
             <nav class="px-3 space-y-0.5 shrink-0">
                 <button
                     type="button"
                     @click="setFolder('inbox')"
-                    class="w-full flex items-center gap-4 h-10 px-4 rounded-full text-[14px] transition cursor-pointer select-none"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
                     :class="currentFolder === 'inbox'
                         ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
                         : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
                 >
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
                     </svg>
                     <span class="truncate">Kotak Masuk</span>
-                    <span
-                        x-show="(mailboxInfo?.counts?.unread || 0) > 0"
-                        x-cloak
-                        x-text="mailboxInfo?.counts?.unread"
-                        class="ml-auto text-xs font-bold"
-                    ></span>
+                    <span x-show="(mailboxInfo?.counts?.unread || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.unread" class="ml-auto text-xs font-bold"></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="setFolder('otp')"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
+                    :class="currentFolder === 'otp'
+                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                >
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                    </svg>
+                    <span class="truncate">OTP</span>
+                    <span x-show="(mailboxInfo?.counts?.otp || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.otp" class="ml-auto text-xs font-semibold"></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="setFolder('important')"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
+                    :class="currentFolder === 'important'
+                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                >
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                    </svg>
+                    <span class="truncate">Penting</span>
+                    <span x-show="(mailboxInfo?.counts?.important || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.important" class="ml-auto text-xs font-semibold"></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="setFolder('promo')"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
+                    :class="currentFolder === 'promo'
+                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                >
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                    </svg>
+                    <span class="truncate">Promo</span>
+                    <span x-show="(mailboxInfo?.counts?.promo || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.promo" class="ml-auto text-xs font-semibold"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('starred')"
-                    class="w-full flex items-center gap-4 h-10 px-4 rounded-full text-[14px] transition cursor-pointer select-none"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
                     :class="currentFolder === 'starred'
                         ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
                         : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
                 >
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
                     </svg>
                     <span class="truncate">Berbintang</span>
-                    <span
-                        x-show="(mailboxInfo?.counts?.starred || 0) > 0"
-                        x-cloak
-                        x-text="mailboxInfo?.counts?.starred"
-                        class="ml-auto text-xs font-semibold"
-                    ></span>
+                    <span x-show="(mailboxInfo?.counts?.starred || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.starred" class="ml-auto text-xs font-semibold"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('trash')"
-                    class="w-full flex items-center gap-4 h-10 px-4 rounded-full text-[14px] transition cursor-pointer select-none"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
                     :class="currentFolder === 'trash'
                         ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
                         : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
                 >
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                     </svg>
                     <span class="truncate">Sampah</span>
-                    <span
-                        x-show="(mailboxInfo?.counts?.trash || 0) > 0"
-                        x-cloak
-                        x-text="mailboxInfo?.counts?.trash"
-                        class="ml-auto text-xs font-semibold"
-                    ></span>
+                    <span x-show="(mailboxInfo?.counts?.trash || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.trash" class="ml-auto text-xs font-semibold"></span>
                 </button>
             </nav>
 
-            <!-- Section: MY MAILBOXES (Gmail Labels style) -->
-            <div class="mt-5 px-3 flex-1 min-h-0 overflow-y-auto gmail-scroll">
-                <div class="flex items-center justify-between px-4 mb-1.5">
+            <!-- Section: MY MAILBOXES -->
+            <div class="mt-4 px-3 flex-1 min-h-0 overflow-y-auto gmail-scroll">
+                <div class="flex items-center justify-between px-4 mb-1">
                     <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6]">
                         My Mailboxes
                     </span>
@@ -387,12 +406,8 @@
                                 ? 'bg-[#d3e3fd]/70 dark:bg-[#0842a0]/60 text-[#001d35] dark:text-[#d3e3fd] font-semibold'
                                 : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
                         >
-                            <span class="truncate flex-1 min-w-0" x-text="m.address"></span>
-                            <span
-                                x-show="(m.unread || 0) > 0"
-                                x-text="m.unread"
-                                class="text-[11px] font-semibold shrink-0"
-                            ></span>
+                            <span class="truncate flex-1 min-w-0" :class="isMailboxExpired(m) && 'line-through opacity-60'" x-text="m.address"></span>
+                            <span x-show="(m.unread || 0) > 0" x-text="m.unread" class="text-[11px] font-semibold shrink-0"></span>
                             <button
                                 type="button"
                                 @click.stop="removeMailbox(m.token)"
@@ -415,13 +430,13 @@
             </div>
         </aside>
 
-        <!-- Main Content Card (Gmail Rounded Top-Left Surface) -->
+        <!-- Main Content Card -->
         <main class="flex-1 min-w-0 bg-white dark:bg-[#1e1f20] md:rounded-tl-2xl md:shadow-sm overflow-hidden flex overflow-x-hidden">
 
             <!-- Onboarding Card (when no mailbox exists) -->
             <template x-if="!activeToken">
                 <div class="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-y-auto gmail-scroll">
-                    <div class="max-w-md w-full mx-auto rounded-2xl border border-[#e0e3e7] dark:border-[#3c4043] bg-white dark:bg-[#1e1f20] shadow-lg p-7 sm:p-8 text-center">
+                    <div class="max-w-md w-full mx-auto rounded-2xl border border-[#e0e3e7] dark:border-[#3c4043] bg-white dark:bg-[#1e1f20] shadow-lg p-6 sm:p-8 text-center">
                         <div class="h-24 flex items-center justify-center overflow-hidden mb-3">
                             <img
                                 src="https://cdn.dbimg.app/4Ovs1cD1.png"
@@ -430,17 +445,17 @@
                             >
                         </div>
                         <h1 class="text-xl font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] mb-2">Selamat datang di SAHAJA Mail</h1>
-                        <p class="text-sm text-[#5f6368] dark:text-[#9aa0a6] mb-6 leading-relaxed">
-                            Buat alamat email sementara instan tanpa registrasi. Pilih masa aktif mailbox pertama Anda di bawah ini.
+                        <p class="text-sm text-[#5f6368] dark:text-[#9aa0a6] mb-5 leading-relaxed">
+                            Buat alamat email sementara instan tanpa registrasi, atau cek inbox publik yang sudah ada.
                         </p>
 
-                        <div class="text-left mb-5">
+                        <div class="text-left mb-4">
                             <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1.5">
                                 Masa Aktif Mailbox
                             </label>
                             <select
                                 x-model="selectedLifespan"
-                                class="w-full h-11 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#2d2e30] px-3.5 text-sm text-[#1f1f1f] dark:text-[#e3e3e3] focus:border-[#0b57d0] focus:bg-white dark:focus:bg-[#303134] focus:outline-none transition"
+                                class="w-full h-11 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#2d2e30] px-3.5 text-sm text-[#1f1f1f] dark:text-[#e3e3e3] focus:border-[#0b57d0] focus:outline-none transition"
                             >
                                 <option value="1h">1 jam</option>
                                 <option value="1d">1 hari</option>
@@ -459,6 +474,20 @@
                             <span x-show="!generating">Buat Mailbox Pertama</span>
                             <span x-show="generating" x-cloak>Membuat...</span>
                         </button>
+
+                        <div class="my-5 flex items-center gap-3 text-xs text-[#5f6368] dark:text-[#9aa0a6]">
+                            <div class="flex-1 h-px bg-[#e8eaed] dark:bg-[#3c4043]"></div>
+                            <span>atau</span>
+                            <div class="flex-1 h-px bg-[#e8eaed] dark:bg-[#3c4043]"></div>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="showLookupModal = true"
+                            class="w-full h-11 rounded-full border border-[#e0e3e7] dark:border-[#3c4043] hover:bg-[#f2f6fc] dark:hover:bg-[#2d2e30] text-sm font-medium text-[#0b57d0] dark:text-[#a8c7fa] transition cursor-pointer"
+                        >
+                            Cek Inbox via Alamat Email
+                        </button>
                     </div>
                 </div>
             </template>
@@ -467,29 +496,106 @@
             <template x-if="activeToken">
                 <div class="flex-1 min-w-0 flex overflow-hidden">
 
-                    <!-- Mail List Column (Gmail Dense List) -->
+                    <!-- Mail List Column -->
                     <section
                         class="w-full md:w-[42%] md:min-w-[340px] md:max-w-[480px] shrink-0 md:border-r border-[#f1f3f4] dark:border-[#2d2e30] bg-white dark:bg-[#1e1f20] flex-col min-w-0 min-h-0 overflow-hidden"
                         :class="selectedEmail ? 'hidden md:flex' : 'flex'"
                     >
-                        <!-- Compact Active Mailbox Info Bar -->
-                        <div class="px-4 py-2 bg-[#f6f8fc]/70 dark:bg-[#262729] border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center justify-between gap-2 shrink-0">
+                        <!-- Thin Active Mailbox Sub-header -->
+                        <div class="px-3 md:px-4 py-2 bg-[#f6f8fc]/70 dark:bg-[#262729] border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center justify-between gap-2 shrink-0">
                             <div class="min-w-0 flex-1">
-                                <div class="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="mailboxInfo?.address || activeMailbox()?.address"></div>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="mailboxInfo?.address || activeMailbox()?.address"></span>
+                                    <span x-show="mailboxInfo?.visibility === 'private'" x-cloak class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 shrink-0">Private</span>
+                                </div>
                                 <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6]" x-text="formatExpiry(mailboxInfo?.expires_at)"></div>
                             </div>
-                            <button
-                                type="button"
-                                @click="copyAddress()"
-                                class="px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] shrink-0 transition cursor-pointer"
-                            >
-                                Salin
-                            </button>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="copyAddress()"
+                                    class="px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] transition cursor-pointer"
+                                >
+                                    Salin
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="openShareModal()"
+                                    title="Bagikan Inbox (Read-Only + QR)"
+                                    class="h-7 w-7 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                                    </svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="showSettingsModal = true"
+                                    title="Pengaturan Mailbox"
+                                    class="h-7 w-7 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Gmail List Toolbar -->
-                        <div class="h-12 px-3 flex items-center justify-between border-b border-[#f1f3f4] dark:border-[#2d2e30] shrink-0">
-                            <div class="flex items-center gap-2 min-w-0 px-1">
+                        <!-- Mobile Horizontal Label Chips -->
+                        <div class="md:hidden px-3 py-2 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center gap-1.5 overflow-x-auto shrink-0">
+                            <template x-for="tab in [{k:'inbox',l:'Semua'},{k:'otp',l:'OTP'},{k:'important',l:'Penting'},{k:'promo',l:'Promo'},{k:'starred',l:'Bintang'},{k:'trash',l:'Sampah'}]" :key="tab.k">
+                                <button
+                                    type="button"
+                                    @click="setFolder(tab.k)"
+                                    class="px-3 py-1 rounded-full text-xs font-medium shrink-0 transition cursor-pointer"
+                                    :class="currentFolder === tab.k
+                                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-semibold'
+                                        : 'bg-[#f1f3f4] dark:bg-[#2d2e30] text-[#444746] dark:text-[#c4c7c5]'"
+                                    x-text="tab.l"
+                                ></button>
+                            </template>
+                        </div>
+
+                        <!-- Bulk Action Toolbar (when emails selected) -->
+                        <div
+                            x-show="selectedIds.length > 0"
+                            x-cloak
+                            class="h-11 px-3 bg-[#d3e3fd]/60 dark:bg-[#0842a0]/50 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center justify-between gap-2 shrink-0"
+                        >
+                            <div class="flex items-center gap-2 text-xs font-semibold text-[#001d35] dark:text-[#d3e3fd]">
+                                <input type="checkbox" :checked="selectedIds.length === emails.length && emails.length > 0" @change="toggleSelectAll()" class="rounded cursor-pointer">
+                                <span x-text="selectedIds.length + ' dipilih'"></span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button type="button" @click="runBulk('mark_read')" class="px-2 py-1 rounded-full text-[11px] font-medium hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer">Baca</button>
+                                <button type="button" @click="runBulk('star')" class="px-2 py-1 rounded-full text-[11px] font-medium hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer">Bintang</button>
+                                <template x-if="currentFolder !== 'trash'">
+                                    <button type="button" @click="runBulk('delete')" class="px-2 py-1 rounded-full text-[11px] font-medium text-red-700 dark:text-red-300 hover:bg-red-500/10 cursor-pointer">Hapus</button>
+                                </template>
+                                <template x-if="currentFolder === 'trash'">
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" @click="runBulk('restore')" class="px-2 py-1 rounded-full text-[11px] font-medium text-[#0b57d0] dark:text-[#a8c7fa] cursor-pointer">Pulihkan</button>
+                                        <button type="button" @click="runBulk('force_delete')" class="px-2 py-1 rounded-full text-[11px] font-medium text-red-700 dark:text-red-300 cursor-pointer">Permanen</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Standard List Toolbar -->
+                        <div
+                            x-show="selectedIds.length === 0"
+                            class="h-11 px-3 flex items-center justify-between border-b border-[#f1f3f4] dark:border-[#2d2e30] shrink-0"
+                        >
+                            <div class="flex items-center gap-2 min-w-0">
+                                <input
+                                    type="checkbox"
+                                    x-show="emails.length > 0"
+                                    :checked="selectedIds.length === emails.length && emails.length > 0"
+                                    @change="toggleSelectAll()"
+                                    title="Pilih semua"
+                                    class="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                                >
                                 <h2 class="text-sm font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="folderTitle()"></h2>
                                 <span class="text-xs text-[#5f6368] dark:text-[#9aa0a6] shrink-0" x-text="emails.length"></span>
                             </div>
@@ -497,18 +603,27 @@
                             <div class="flex items-center gap-1 shrink-0">
                                 <button
                                     type="button"
+                                    @click="toggleThreads()"
+                                    class="px-2 py-1 rounded-full text-[11px] font-medium transition cursor-pointer"
+                                    :class="groupThreads ? 'bg-[#d3e3fd] text-[#001d35] dark:bg-[#0842a0] dark:text-[#d3e3fd]' : 'text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30]'"
+                                    title="Kelompokkan percakapan"
+                                >
+                                    Thread
+                                </button>
+                                <button
+                                    type="button"
                                     x-show="currentFolder === 'trash' && emails.length > 0"
                                     x-cloak
                                     @click="emptyTrash()"
-                                    class="text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 px-2.5 py-1 rounded-full transition cursor-pointer"
+                                    class="text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1 rounded-full transition cursor-pointer"
                                 >
-                                    Kosongkan sampah
+                                    Kosongkan
                                 </button>
                                 <button
                                     type="button"
                                     @click="refreshAll()"
                                     title="Muat ulang daftar"
-                                    class="h-9 w-9 rounded-full flex items-center justify-center text-[#444746] dark:text-[#9aa0a6] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] transition cursor-pointer"
+                                    class="h-8 w-8 rounded-full flex items-center justify-center text-[#444746] dark:text-[#9aa0a6] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] transition cursor-pointer"
                                 >
                                     <svg class="w-4 h-4" :class="loading && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -517,8 +632,8 @@
                             </div>
                         </div>
 
-                        <!-- Email Rows -->
-                        <div class="flex-1 min-h-0 overflow-y-auto gmail-scroll">
+                        <!-- Email List -->
+                        <div class="flex-1 min-h-0 overflow-y-auto gmail-scroll pb-20 md:pb-0">
                             <template x-if="emails.length === 0 && !loading">
                                 <div class="py-16 px-6 text-center text-[#5f6368] dark:text-[#9aa0a6]">
                                     <svg class="w-10 h-10 mx-auto mb-3 opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
@@ -529,72 +644,151 @@
                             </template>
 
                             <template x-for="email in emails" :key="email.id">
-                                <div
-                                    @click="openEmail(email.id)"
-                                    class="group flex items-center gap-2 h-11 px-2.5 border-b border-[#f1f3f4] dark:border-[#2d2e30] cursor-pointer hover:bg-[#f2f6fc] dark:hover:bg-[#2d2e30] transition min-w-0"
-                                    :class="[
-                                        selectedEmail?.id === email.id
-                                            ? 'bg-[#d3e3fd]/50 dark:bg-[#0842a0]/40'
-                                            : (!email.is_read ? 'bg-white dark:bg-[#1e1f20]' : 'bg-[#f9fbfd]/60 dark:bg-transparent')
-                                    ]"
-                                >
-                                    <!-- Star -->
-                                    <button
-                                        type="button"
-                                        @click.stop="toggleStar(email.id)"
-                                        class="h-8 w-8 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 shrink-0 transition cursor-pointer"
-                                        :class="email.is_starred ? 'text-[#f4b400] dark:text-[#fdd663]' : 'text-[#b0b5ba] dark:text-[#5f6368] hover:text-[#f4b400]'"
-                                        aria-label="Bintangi"
-                                    >
-                                        <svg class="w-[18px] h-[18px]" :fill="email.is_starred ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
-                                        </svg>
-                                    </button>
-
-                                    <!-- Small Initials Avatar -->
+                                <div>
+                                    <!-- Desktop Single-Line Gmail Row (>= md) -->
                                     <div
-                                        class="h-7 w-7 rounded-full shrink-0 flex items-center justify-center text-[11px] font-semibold"
-                                        :class="email.is_admin_message
-                                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
-                                            : 'bg-[#1a73e8]/15 text-[#1a73e8] dark:bg-[#a8c7fa]/20 dark:text-[#a8c7fa]'"
-                                        x-text="initials(email.sender_name, email.sender_email)"
-                                    ></div>
+                                        @click="openEmail(email.id)"
+                                        class="hidden md:flex group items-center gap-2 h-11 px-2.5 border-b border-[#f1f3f4] dark:border-[#2d2e30] cursor-pointer hover:bg-[#f2f6fc] dark:hover:bg-[#2d2e30] transition min-w-0"
+                                        :class="[
+                                            selectedEmail?.id === email.id
+                                                ? 'bg-[#d3e3fd]/50 dark:bg-[#0842a0]/40'
+                                                : (!email.is_read ? 'bg-white dark:bg-[#1e1f20]' : 'bg-[#f9fbfd]/60 dark:bg-transparent')
+                                        ]"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            :checked="selectedIds.includes(email.id)"
+                                            @click.stop="toggleSelectId(email.id)"
+                                            class="rounded border-slate-300 dark:border-slate-600 shrink-0 cursor-pointer"
+                                        >
+                                        <button
+                                            type="button"
+                                            @click.stop="toggleStar(email.id)"
+                                            class="h-7 w-7 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 shrink-0 transition cursor-pointer"
+                                            :class="email.is_starred ? 'text-[#f4b400] dark:text-[#fdd663]' : 'text-[#b0b5ba] dark:text-[#5f6368] hover:text-[#f4b400]'"
+                                        >
+                                            <svg class="w-4 h-4" :fill="email.is_starred ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                                            </svg>
+                                        </button>
 
-                                    <!-- Sender -->
-                                    <span
-                                        class="w-[100px] sm:w-[125px] shrink-0 truncate text-[13.5px]"
-                                        :class="!email.is_read ? 'font-bold text-[#1f1f1f] dark:text-[#e3e3e3]' : 'font-normal text-[#5f6368] dark:text-[#c4c7c5]'"
-                                        x-text="email.sender_name"
-                                    ></span>
-
-                                    <!-- Subject + Inline Preview -->
-                                    <div class="flex-1 min-w-0 flex items-baseline gap-1.5 overflow-hidden">
                                         <span
-                                            class="truncate text-[13.5px] text-[#1f1f1f] dark:text-[#e3e3e3]"
-                                            :class="!email.is_read ? 'font-bold' : 'font-normal'"
-                                            x-text="email.subject"
+                                            class="w-[110px] shrink-0 truncate text-[13px]"
+                                            :class="!email.is_read ? 'font-bold text-[#1f1f1f] dark:text-[#e3e3e3]' : 'font-normal text-[#5f6368] dark:text-[#c4c7c5]'"
+                                            x-text="email.sender_name"
                                         ></span>
+
+                                        <div class="flex-1 min-w-0 flex items-center gap-1.5 overflow-hidden">
+                                            <span
+                                                class="truncate text-[13px] text-[#1f1f1f] dark:text-[#e3e3e3]"
+                                                :class="!email.is_read ? 'font-bold' : 'font-normal'"
+                                                x-text="email.subject"
+                                            ></span>
+                                            <span
+                                                x-show="email.thread_count > 1"
+                                                x-text="email.thread_count"
+                                                class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-[#e8eaed] dark:bg-[#3c4043] text-[#444746] dark:text-[#e3e3e3] shrink-0"
+                                            ></span>
+                                            <button
+                                                type="button"
+                                                x-show="email.otp_code"
+                                                @click.stop="copyOtp(email.otp_code)"
+                                                class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 hover:bg-emerald-200 shrink-0 cursor-pointer"
+                                                x-text="'OTP ' + email.otp_code"
+                                                title="Klik untuk salin OTP"
+                                            ></button>
+                                        </div>
+
+                                        <span x-show="email.has_attachments" title="Ada lampiran" class="text-[#5f6368] dark:text-[#9aa0a6] shrink-0">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                                            </svg>
+                                        </span>
+
                                         <span
-                                            x-show="email.preview"
-                                            class="hidden sm:inline truncate text-[13px] text-[#5f6368] dark:text-[#9aa0a6] font-normal"
-                                            x-text="'— ' + email.preview"
+                                            class="shrink-0 text-[11.5px] w-[52px] text-right"
+                                            :class="!email.is_read ? 'font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]' : 'text-[#5f6368] dark:text-[#9aa0a6]'"
+                                            x-text="formatTime(email.received_at)"
                                         ></span>
                                     </div>
 
-                                    <!-- Admin Badge -->
-                                    <span
-                                        x-show="email.is_admin_message"
-                                        class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 shrink-0"
+                                    <!-- Mobile Gmail Card (< md) -->
+                                    <div
+                                        @click="openEmail(email.id)"
+                                        class="flex md:hidden items-start gap-3 px-3.5 py-3 border-b border-[#f1f3f4] dark:border-[#2d2e30] cursor-pointer active:bg-[#e8f0fe] dark:active:bg-[#2d2e30] transition"
+                                        :class="!email.is_read ? 'bg-white dark:bg-[#1e1f20]' : 'bg-[#f9fbfd]/40 dark:bg-transparent'"
                                     >
-                                        Admin
-                                    </span>
+                                        <!-- Circular Avatar (tap toggles select if already selecting) -->
+                                        <div
+                                            @click.stop="toggleSelectId(email.id)"
+                                            class="h-10 w-10 rounded-full shrink-0 flex items-center justify-center text-xs font-bold mt-0.5 transition"
+                                            :class="selectedIds.includes(email.id)
+                                                ? 'bg-[#0b57d0] text-white'
+                                                : (email.is_admin_message ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' : 'bg-[#1a73e8]/15 text-[#1a73e8] dark:bg-[#a8c7fa]/20 dark:text-[#a8c7fa]')"
+                                        >
+                                            <span x-show="!selectedIds.includes(email.id)" x-text="initials(email.sender_name, email.sender_email)"></span>
+                                            <svg x-show="selectedIds.includes(email.id)" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                            </svg>
+                                        </div>
 
-                                    <!-- Time -->
-                                    <span
-                                        class="shrink-0 text-[12px] w-[54px] text-right"
-                                        :class="!email.is_read ? 'font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]' : 'text-[#5f6368] dark:text-[#9aa0a6]'"
-                                        x-text="formatTime(email.received_at)"
-                                    ></span>
+                                        <div class="min-w-0 flex-1">
+                                            <!-- Row 1: Sender + Time -->
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="flex items-center gap-1.5 min-w-0">
+                                                    <span x-show="!email.is_read" class="w-2 h-2 rounded-full bg-[#0b57d0] shrink-0"></span>
+                                                    <span
+                                                        class="text-sm truncate"
+                                                        :class="!email.is_read ? 'font-bold text-[#1f1f1f] dark:text-[#e3e3e3]' : 'font-normal text-[#5f6368] dark:text-[#c4c7c5]'"
+                                                        x-text="email.sender_name"
+                                                    ></span>
+                                                </div>
+                                                <span
+                                                    class="text-[11px] shrink-0"
+                                                    :class="!email.is_read ? 'font-semibold text-[#0b57d0] dark:text-[#a8c7fa]' : 'text-[#5f6368] dark:text-[#9aa0a6]'"
+                                                    x-text="formatTime(email.received_at)"
+                                                ></span>
+                                            </div>
+
+                                            <!-- Row 2: Subject + Star -->
+                                            <div class="flex items-center justify-between gap-2 mt-0.5">
+                                                <p
+                                                    class="text-[13.5px] truncate text-[#1f1f1f] dark:text-[#e3e3e3]"
+                                                    :class="!email.is_read ? 'font-semibold' : 'font-normal'"
+                                                    x-text="email.subject"
+                                                ></p>
+                                                <button
+                                                    type="button"
+                                                    @click.stop="toggleStar(email.id)"
+                                                    class="p-1 -mr-1 shrink-0"
+                                                    :class="email.is_starred ? 'text-[#f4b400] dark:text-[#fdd663]' : 'text-[#b0b5ba] dark:text-[#5f6368]'"
+                                                >
+                                                    <svg class="w-4 h-4" :fill="email.is_starred ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                                                    </svg>
+                                                </button>
+                                            </div>
+
+                                            <!-- Row 3: 2-line Snippet -->
+                                            <p class="text-xs text-[#5f6368] dark:text-[#9aa0a6] line-clamp-2 mt-0.5 leading-snug" x-text="email.preview"></p>
+
+                                            <!-- Chips: OTP + Label + Admin -->
+                                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5" x-show="email.otp_code || email.is_admin_message || email.is_internal || (email.label && email.label !== 'inbox')">
+                                                <button
+                                                    type="button"
+                                                    x-show="email.otp_code"
+                                                    @click.stop="copyOtp(email.otp_code)"
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 cursor-pointer"
+                                                >
+                                                    <span x-text="'OTP: ' + email.otp_code"></span>
+                                                    <span>Salin</span>
+                                                </button>
+                                                <span x-show="email.label && email.label !== 'inbox' && email.label !== 'otp'" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#eaf1fb] text-[#001d35] dark:bg-[#2d2e30] dark:text-[#c4c7c5] uppercase" x-text="email.label"></span>
+                                                <span x-show="email.is_admin_message" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">Admin</span>
+                                                <span x-show="email.is_internal" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">Internal</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </template>
                         </div>
@@ -617,12 +811,12 @@
                         <template x-if="selectedEmail">
                             <div class="flex-1 flex flex-col min-h-0 min-w-0">
                                 <!-- Reading Pane Top Toolbar -->
-                                <div class="h-12 px-3 md:px-5 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center justify-between gap-2 shrink-0">
+                                <div class="min-h-12 px-3 md:px-5 py-1.5 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex flex-wrap items-center justify-between gap-2 shrink-0">
                                     <div class="flex items-center gap-1">
                                         <!-- Mobile Back Button -->
                                         <button
                                             type="button"
-                                            @click="selectedEmail = null"
+                                            @click="closeSelectedEmail()"
                                             class="md:hidden h-9 w-9 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] cursor-pointer"
                                             aria-label="Kembali ke daftar"
                                         >
@@ -631,7 +825,6 @@
                                             </svg>
                                         </button>
 
-                                        <!-- Star -->
                                         <button
                                             type="button"
                                             @click="toggleStar(selectedEmail.id)"
@@ -644,56 +837,83 @@
                                             </svg>
                                         </button>
 
-                                        <!-- Delete / Restore / Force Delete -->
                                         <template x-if="!selectedEmail.is_deleted">
                                             <button
                                                 type="button"
                                                 @click="softDelete(selectedEmail.id)"
-                                                title="Pindah ke Sampah"
-                                                class="h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer"
+                                                class="h-8 px-2.5 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] hover:text-red-600 transition cursor-pointer"
                                             >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                                </svg>
-                                                <span>Hapus</span>
+                                                Hapus
                                             </button>
                                         </template>
 
                                         <template x-if="selectedEmail.is_deleted">
                                             <div class="flex items-center gap-1">
-                                                <button
-                                                    type="button"
-                                                    @click="restore(selectedEmail.id)"
-                                                    class="h-8 px-3 rounded-full text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#eaf1fb] dark:hover:bg-[#0842a0]/40 transition cursor-pointer"
-                                                >
-                                                    Pulihkan
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    @click="forceDelete(selectedEmail.id)"
-                                                    class="h-8 px-3 rounded-full text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
-                                                >
-                                                    Hapus Permanen
-                                                </button>
+                                                <button type="button" @click="restore(selectedEmail.id)" class="h-8 px-2.5 rounded-full text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#eaf1fb] cursor-pointer">Pulihkan</button>
+                                                <button type="button" @click="forceDelete(selectedEmail.id)" class="h-8 px-2.5 rounded-full text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 cursor-pointer">Permanen</button>
                                             </div>
                                         </template>
                                     </div>
 
-                                    <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6] shrink-0 hidden sm:block" x-text="formatFullDate(selectedEmail.received_at)"></div>
+                                    <!-- Suite Actions: AI + Cloud -->
+                                    <div class="flex items-center gap-1 flex-wrap">
+                                        <button
+                                            type="button"
+                                            @click="runAiSummarize()"
+                                            :disabled="aiSummaryLoading"
+                                            class="h-8 px-2.5 rounded-full text-xs font-medium bg-[#eaf1fb] dark:bg-[#2d2e30] text-[#001d35] dark:text-[#d3e3fd] hover:bg-[#d3e3fd] dark:hover:bg-[#3c4043] disabled:opacity-60 transition cursor-pointer"
+                                        >
+                                            <span x-show="!aiSummaryLoading">Ringkas AI</span>
+                                            <span x-show="aiSummaryLoading" x-cloak>Meringkas...</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="runAiPhishing()"
+                                            :disabled="aiPhishingLoading"
+                                            class="h-8 px-2.5 rounded-full text-xs font-medium bg-[#f1f3f4] dark:bg-[#2d2e30] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#3c4043] disabled:opacity-60 transition cursor-pointer"
+                                        >
+                                            <span x-show="!aiPhishingLoading">Cek Phishing</span>
+                                            <span x-show="aiPhishingLoading" x-cloak>Memeriksa...</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="saveEmailToCloud()"
+                                            :disabled="cloudSaving"
+                                            class="h-8 px-2.5 rounded-full text-xs font-medium border border-[#e0e3e7] dark:border-[#3c4043] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f2f6fc] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
+                                        >
+                                            Cloud Sahaja
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <!-- Email Subject & Sender Header -->
-                                <div class="px-5 md:px-6 pt-5 pb-3 shrink-0">
-                                    <div class="flex items-center gap-2.5 flex-wrap mb-4">
-                                        <h2 class="text-[20px] md:text-[22px] font-normal text-[#1f1f1f] dark:text-[#e3e3e3] leading-snug break-words" x-text="selectedEmail.subject"></h2>
-                                        <span
-                                            x-show="selectedEmail.is_admin_message"
-                                            class="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 shrink-0"
-                                        >
-                                            Admin
-                                        </span>
+                                <!-- Burn After Read Notice -->
+                                <div x-show="selectedEmail.burn_after_read" x-cloak class="px-5 py-1.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between">
+                                    <span>Mode Burn-After-Read aktif: email akan terhapus otomatis saat ditutup.</span>
+                                    <button type="button" @click="closeSelectedEmail()" class="underline font-semibold cursor-pointer">Tutup & Hancurkan</button>
+                                </div>
+
+                                <!-- Subject, OTP Quick Copy, Sender Meta -->
+                                <div class="px-4 md:px-6 pt-4 pb-3 shrink-0 space-y-3">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h2 class="text-lg md:text-[22px] font-normal text-[#1f1f1f] dark:text-[#e3e3e3] leading-snug break-words" x-text="selectedEmail.subject"></h2>
+                                        <span x-show="selectedEmail.is_admin_message" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">Admin</span>
+                                        <span x-show="selectedEmail.is_internal" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">Internal</span>
                                     </div>
 
+                                    <!-- OTP Quick Copy Banner -->
+                                    <div x-show="selectedEmail.otp_code" x-cloak class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800">
+                                        <span class="text-xs font-medium text-emerald-800 dark:text-emerald-200">Kode OTP terdeteksi:</span>
+                                        <span class="font-mono font-bold text-sm text-emerald-900 dark:text-emerald-100" x-text="selectedEmail.otp_code"></span>
+                                        <button
+                                            type="button"
+                                            @click="copyOtp(selectedEmail.otp_code)"
+                                            class="px-2.5 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                        >
+                                            Salin OTP
+                                        </button>
+                                    </div>
+
+                                    <!-- Sender Row -->
                                     <div class="flex items-center justify-between gap-3">
                                         <div class="flex items-center gap-3 min-w-0 flex-1">
                                             <div
@@ -706,14 +926,49 @@
                                                     <span class="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="selectedEmail.sender_name"></span>
                                                     <span class="text-xs text-[#5f6368] dark:text-[#9aa0a6] truncate" x-text="selectedEmail.sender_email ? '<' + selectedEmail.sender_email + '>' : ''"></span>
                                                 </div>
-                                                <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6] sm:hidden mt-0.5" x-text="formatFullDate(selectedEmail.received_at)"></div>
+                                                <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6]" x-text="formatFullDate(selectedEmail.received_at)"></div>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <!-- AI Summary & Phishing Collapsible Panels -->
+                                    <div x-show="aiSummaryResult" x-cloak class="p-3 rounded-xl bg-[#f6f8fc] dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-xs space-y-1">
+                                        <div class="font-semibold text-[#0b57d0] dark:text-[#a8c7fa]">Ringkasan AI</div>
+                                        <p class="text-[#1f1f1f] dark:text-[#e3e3e3] whitespace-pre-wrap" x-text="aiSummaryResult?.summary || aiSummaryResult?.message"></p>
+                                    </div>
+
+                                    <div x-show="aiPhishingResult" x-cloak class="p-3 rounded-xl border text-xs space-y-1"
+                                        :class="aiPhishingResult?.level === 'high' ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200' : (aiPhishingResult?.level === 'medium' ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200' : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200')"
+                                    >
+                                        <div class="font-semibold" x-text="'Skor Risiko Phishing: ' + (aiPhishingResult?.score ?? '-') + '/100'"></div>
+                                        <template x-for="r in (aiPhishingResult?.reasons || [])" :key="r">
+                                            <div x-text="'• ' + r"></div>
+                                        </template>
+                                        <div x-show="aiPhishingResult?.ai_note" x-text="aiPhishingResult?.ai_note" class="italic opacity-80"></div>
+                                    </div>
+
+                                    <!-- Attachments -->
+                                    <div x-show="(selectedEmail.attachments || []).length > 0" x-cloak class="flex flex-wrap gap-2">
+                                        <template x-for="att in (selectedEmail.attachments || [])" :key="att.index">
+                                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#2d2e30] text-xs">
+                                                <span class="truncate max-w-[160px] font-medium" x-text="att.name"></span>
+                                                <span class="text-[#5f6368] dark:text-[#9aa0a6]" x-text="att.size_kb + ' KB'"></span>
+                                                <button
+                                                    type="button"
+                                                    x-show="att.downloadable"
+                                                    @click="downloadAttachment(selectedEmail.id, att.index, att.name)"
+                                                    class="text-[#0b57d0] dark:text-[#a8c7fa] font-semibold hover:underline cursor-pointer"
+                                                >
+                                                    Unduh
+                                                </button>
+                                                <span x-show="!att.downloadable" class="text-[10px] text-amber-600 dark:text-amber-400">Terlalu besar</span>
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
 
                                 <!-- Sandboxed Iframe Body (Strict XSS Protection: empty sandbox="") -->
-                                <div class="flex-1 min-h-0 px-4 pb-4 md:px-6">
+                                <div class="flex-1 min-h-0 px-3 pb-3 md:px-6 md:pb-4">
                                     <iframe
                                         :srcdoc="buildSrcdoc(selectedEmail)"
                                         sandbox=""
@@ -730,6 +985,20 @@
         </main>
     </div>
 
+    <!-- Mobile FAB (Bottom-Right New Mailbox Button, Gmail style) -->
+    <button
+        type="button"
+        x-show="activeToken && !selectedEmail"
+        x-cloak
+        @click="showGenerateModal = true"
+        title="Mailbox Baru"
+        class="md:hidden fixed bottom-5 right-5 z-30 h-14 w-14 rounded-2xl shadow-lg bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] hover:bg-[#a8d8ff] flex items-center justify-center transition cursor-pointer"
+    >
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+    </button>
+
     <!-- Generate Mailbox Modal -->
     <div
         x-show="showGenerateModal"
@@ -739,57 +1008,227 @@
         @click.self="showGenerateModal = false"
         @keydown.escape.window="showGenerateModal = false"
     >
-        <div
-            class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6"
-        >
-            <div class="flex items-center justify-between mb-4">
+        <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
                 <h3 class="text-base font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">Buat Mailbox Baru</h3>
-                <button
-                    type="button"
-                    @click="showGenerateModal = false"
-                    class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
+                <button type="button" @click="showGenerateModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
 
-            <div class="mb-5">
-                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1.5">
-                    Masa Aktif
-                </label>
-                <select
-                    x-model="selectedLifespan"
-                    class="w-full h-11 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3.5 text-sm text-[#1f1f1f] dark:text-[#e3e3e3] focus:border-[#0b57d0] focus:outline-none"
-                >
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">Masa Aktif</label>
+                <select x-model="selectedLifespan" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
                     <option value="1h">1 jam</option>
                     <option value="1d">1 hari</option>
                     <option value="7d">7 hari</option>
                     <option value="30d">30 hari</option>
                     <option value="forever">Selamanya</option>
                 </select>
-                <p class="mt-2 text-xs text-[#5f6368] dark:text-[#9aa0a6]">
-                    Alamat acak akan dibuat di domain <span class="font-medium text-[#1f1f1f] dark:text-[#e3e3e3]">{{ config('tempmail.domain') }}</span>.
-                </p>
             </div>
 
-            <div class="flex items-center justify-end gap-2">
-                <button
-                    type="button"
-                    @click="showGenerateModal = false"
-                    class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#3c4043] transition cursor-pointer"
-                >
-                    Batal
-                </button>
-                <button
-                    type="button"
-                    @click="generateMailbox(selectedLifespan)"
-                    :disabled="generating"
-                    class="px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold transition cursor-pointer"
-                >
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">Visibilitas Lookup</label>
+                <select x-model="newVisibility" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
+                    <option value="public">Public (bisa dicek via alamat)</option>
+                    <option value="private">Private (butuh token / PIN)</option>
+                </select>
+            </div>
+
+            <div x-show="newVisibility === 'private'" x-cloak>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">PIN Opsional (4-16 karakter)</label>
+                <input type="password" x-model="newPin" placeholder="Opsional untuk buka via lookup" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-[#444746] dark:text-[#c4c7c5] cursor-pointer">
+                <input type="checkbox" x-model="newBurnAfterRead" class="rounded">
+                <span>Burn-After-Read (hapus email otomatis setelah dibaca)</span>
+            </label>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" @click="showGenerateModal = false" class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#3c4043] cursor-pointer">Batal</button>
+                <button type="button" @click="generateMailbox(selectedLifespan)" :disabled="generating" class="px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer">
                     <span x-show="!generating">Generate</span>
                     <span x-show="generating" x-cloak>Membuat...</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lookup Inbox Modal -->
+    <div
+        x-show="showLookupModal"
+        x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        @click.self="showLookupModal = false"
+        @keydown.escape.window="showLookupModal = false"
+    >
+        <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold">Cek Inbox via Alamat</h3>
+                <button type="button" @click="showLookupModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">Alamat Email</label>
+                <input
+                    type="text"
+                    x-model="lookupAddress"
+                    @keydown.enter="submitLookup()"
+                    placeholder="contoh: abc123@{{ config('tempmail.domain') }}"
+                    class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm"
+                >
+            </div>
+
+            <div x-show="lookupNeedsPin" x-cloak>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">PIN Mailbox Private</label>
+                <input
+                    type="password"
+                    x-model="lookupPin"
+                    @keydown.enter="submitLookup()"
+                    placeholder="Masukkan PIN..."
+                    class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm"
+                >
+            </div>
+
+            <p x-show="lookupError" x-cloak class="text-xs text-red-600 dark:text-red-400" x-text="lookupError"></p>
+
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" @click="showLookupModal = false" class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#3c4043] cursor-pointer">Batal</button>
+                <button type="button" @click="submitLookup()" :disabled="lookupLoading" class="px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer">
+                    <span x-show="!lookupLoading">Cek Inbox</span>
+                    <span x-show="lookupLoading" x-cloak>Mencari...</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mailbox Settings Modal -->
+    <div
+        x-show="showSettingsModal"
+        x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        @click.self="showSettingsModal = false"
+        @keydown.escape.window="showSettingsModal = false"
+    >
+        <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 space-y-4 max-h-[90dvh] overflow-y-auto gmail-scroll">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold">Pengaturan Mailbox</h3>
+                <button type="button" @click="showSettingsModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">Visibilitas</label>
+                    <select x-model="settingsVisibility" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
+                        <option value="public">Public</option>
+                        <option value="private">Private</option>
+                    </select>
+                </div>
+
+                <div x-show="settingsVisibility === 'private'">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1">Set / Ubah PIN (opsional)</label>
+                    <input type="password" x-model="settingsPin" placeholder="Minimal 4 karakter" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
+                </div>
+
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                    <input type="checkbox" x-model="settingsBurnAfterRead" class="rounded">
+                    <span>Aktifkan Burn-After-Read</span>
+                </label>
+
+                <button type="button" @click="saveSettings()" :disabled="settingsSaving" class="w-full py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-xs font-semibold cursor-pointer">
+                    Simpan Pengaturan
+                </button>
+            </div>
+
+            <!-- Extend Expiry -->
+            <div x-show="mailboxInfo && mailboxInfo.lifespan !== 'forever'" class="pt-3 border-t border-[#f1f3f4] dark:border-[#3c4043] space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold">Perpanjang Masa Aktif</span>
+                    <span class="text-[#5f6368] dark:text-[#9aa0a6]" x-text="(mailboxInfo?.extended_count || 0) + '/' + (mailboxInfo?.max_extend_count || 5) + 'x'"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select x-model="extendLifespan" class="flex-1 h-9 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-xs">
+                        <option value="1h">+1 jam</option>
+                        <option value="1d">+1 hari</option>
+                        <option value="7d">+7 hari</option>
+                        <option value="30d">+30 hari</option>
+                    </select>
+                    <button type="button" @click="extendMailbox()" class="px-4 h-9 rounded-full bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] text-xs font-semibold cursor-pointer">Perpanjang</button>
+                </div>
+            </div>
+
+            <!-- Rotate & Token Copy -->
+            <div class="pt-3 border-t border-[#f1f3f4] dark:border-[#3c4043] flex flex-wrap gap-2">
+                <button type="button" @click="rotateMailboxAddress()" class="flex-1 py-2 px-3 rounded-full border border-[#e0e3e7] dark:border-[#3c4043] text-xs font-medium hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043] cursor-pointer">Rotasi Alamat</button>
+                <button type="button" @click="copyToken()" class="flex-1 py-2 px-3 rounded-full border border-[#e0e3e7] dark:border-[#3c4043] text-xs font-medium hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043] cursor-pointer">Salin Token</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Share Read-Only + QR Modal -->
+    <div
+        x-show="showShareModal"
+        x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        @click.self="showShareModal = false"
+        @keydown.escape.window="showShareModal = false"
+    >
+        <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 text-center space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold">Bagikan Inbox (Read-Only)</h3>
+                <button type="button" @click="showShareModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex justify-center">
+                <canvas id="shareQrCanvas" class="rounded-xl bg-white p-2 border border-[#e0e3e7]"></canvas>
+            </div>
+
+            <input type="text" readonly :value="shareUrl" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-xs select-all">
+
+            <button type="button" @click="copyShareLink()" class="w-full py-2.5 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-xs font-semibold cursor-pointer">
+                Salin Link Share
+            </button>
+        </div>
+    </div>
+
+    <!-- Internal Compose Modal (SAHAJA-to-SAHAJA) -->
+    <div
+        x-show="showInternalComposeModal"
+        x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        @click.self="showInternalComposeModal = false"
+        @keydown.escape.window="showInternalComposeModal = false"
+    >
+        <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold">Kirim ke Mailbox SAHAJA</h3>
+                <button type="button" @click="showInternalComposeModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <p class="text-xs text-[#5f6368] dark:text-[#9aa0a6]">Pengiriman internal khusus antar mailbox aktif <strong>@{{ config('tempmail.domain') }}</strong> (tanpa SMTP eksternal).</p>
+
+            <input type="email" x-model="internalTo" placeholder="Tujuan: xyz@{{ config('tempmail.domain') }}" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
+            <input type="text" x-model="internalSubject" placeholder="Subjek" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
+            <textarea x-model="internalBody" rows="5" placeholder="Tulis pesan..." class="w-full rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] p-3 text-sm"></textarea>
+
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" @click="showInternalComposeModal = false" class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#c4c7c5] cursor-pointer">Batal</button>
+                <button type="button" @click="sendInternalEmail()" :disabled="internalSending" class="px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer">
+                    <span x-show="!internalSending">Kirim</span>
+                    <span x-show="internalSending" x-cloak>Mengirim...</span>
                 </button>
             </div>
         </div>
@@ -804,11 +1243,7 @@
         @click.self="closeConfirm()"
         @keydown.escape.window="confirmModal.show && closeConfirm()"
     >
-        <div
-            class="max-w-md w-full rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] p-6 shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-        >
+        <div class="max-w-md w-full rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] p-6 shadow-2xl" role="dialog" aria-modal="true">
             <div class="flex items-start gap-3">
                 <div
                     class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center"
@@ -825,19 +1260,26 @@
             </div>
 
             <div class="mt-6 flex items-center justify-end gap-2">
-                <button
-                    type="button"
-                    @click="closeConfirm()"
-                    class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#e3e3e3] bg-[#f1f3f4] dark:bg-[#3c4043] hover:bg-[#e2e7eb] dark:hover:bg-[#4a4d51] transition cursor-pointer"
-                    x-text="confirmModal.cancelText"
-                ></button>
-                <button
-                    type="button"
-                    @click="runConfirm()"
-                    class="px-5 py-2 rounded-full text-sm font-semibold text-white transition cursor-pointer"
-                    :class="confirmModal.danger ? 'bg-red-600 hover:bg-red-700' : 'bg-[#0b57d0] hover:bg-[#0842a0]'"
-                    x-text="confirmModal.confirmText"
-                ></button>
+                <button type="button" @click="closeConfirm()" class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#e3e3e3] bg-[#f1f3f4] dark:bg-[#3c4043] hover:bg-[#e2e7eb] dark:hover:bg-[#4a4d51] transition cursor-pointer" x-text="confirmModal.cancelText"></button>
+                <button type="button" @click="runConfirm()" class="px-5 py-2 rounded-full text-sm font-semibold text-white transition cursor-pointer" :class="confirmModal.danger ? 'bg-red-600 hover:bg-red-700' : 'bg-[#0b57d0] hover:bg-[#0842a0]'" x-text="confirmModal.confirmText"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual Copy Fallback Modal (Zero browser alert/prompt) -->
+    <div
+        x-show="manualCopyModal.show"
+        x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        @click.self="closeManualCopy()"
+        @keydown.escape.window="manualCopyModal.show && closeManualCopy()"
+    >
+        <div class="max-w-sm w-full rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] p-6 shadow-2xl space-y-4">
+            <h3 class="text-base font-semibold" x-text="manualCopyModal.title"></h3>
+            <input type="text" readonly :value="manualCopyModal.text" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm select-all">
+            <div class="flex justify-end">
+                <button type="button" @click="closeManualCopy()" class="px-5 py-2 rounded-full bg-[#0b57d0] text-white text-xs font-semibold cursor-pointer">Tutup</button>
             </div>
         </div>
     </div>

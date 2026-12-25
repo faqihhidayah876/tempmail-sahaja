@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Mailbox;
+use App\Services\MailboxService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -42,11 +43,26 @@ class MailboxController extends Controller
     public function destroy(Mailbox $mailbox): RedirectResponse
     {
         $address = $mailbox->address;
+        MailboxService::cleanupAttachmentsForMailbox($mailbox->id);
         $mailbox->delete();
 
         return redirect()
             ->route('admin.mailboxes.index')
             ->with('status', "Mailbox {$address} deleted.");
     }
-}
 
+    public function toggleVisibility(Mailbox $mailbox): RedirectResponse
+    {
+        $next = $mailbox->visibility === 'private' ? 'public' : 'private';
+        $mailbox->update(['visibility' => $next]);
+
+        return back()->with('status', "Visibility {$mailbox->address} diubah ke {$next}.");
+    }
+
+    public function resetPin(Mailbox $mailbox): RedirectResponse
+    {
+        $mailbox->update(['pin_hash' => null]);
+
+        return back()->with('status', "PIN untuk {$mailbox->address} telah direset.");
+    }
+}

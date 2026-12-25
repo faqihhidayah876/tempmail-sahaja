@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\Mailbox;
+use App\Models\TempEmail;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
@@ -11,44 +14,112 @@ class MailboxService
 {
     public const VALID_LIFESPANS = ['1h', '1d', '7d', '30d', 'forever'];
 
-    public static function generate(string $lifespan, ?string $ip = null): Mailbox
+    public const MAX_EXTEND_COUNT = 5;
+
+    public static function generate(string $lifespan, ?string $ip = null, array $options = []): Mailbox
     {
         if (! in_array($lifespan, self::VALID_LIFESPANS, true)) {
             throw new InvalidArgumentException("Invalid lifespan: {$lifespan}");
         }
 
-        $localPart = null;
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $candidate = Str::lower(Str::random(10));
-            if (! Mailbox::where('local_part', $candidate)->exists()) {
-                $localPart = $candidate;
-                break;
-            }
-        }
+        $prefix = isset($options['prefix_alias']) ? preg_replace('/[^a-z0-9]/', '', Str::lower((string) $options['prefix_alias'])) : '';
+        $prefix = substr((string) $prefix, 0, 12);
 
-        if ($localPart === null) {
-            throw new RuntimeException('Unable to generate unique mailbox address.');
-        }
-
-        $expiresAt = match ($lifespan) {
-            '1h' => now()->addHour(),
-            '1d' => now()->addDay(),
-            '7d' => now()->addDays(7),
-            '30d' => now()->addDays(30),
-            'forever' => null,
-        };
-
+        $localPart = self::generateUniqueLocalPart($prefix);
+        $expiresAt = self::computeExpiresAt($lifespan);
         $domain = (string) config('tempmail.domain', 'sahaja-ai.my.id');
+
+        $rawVisibility = $options['visibility'] ?? 'public';
+        $visibility = in_array($rawVisibility, ['public', 'private'], true)
+            ? $rawVisibility
+            : 'public';
+
+        $pinHash = null;
+        if (! empty($options['pin'])) {
+            $pinHash = Hash::make((string) $options['pin']);
+        }
 
         return Mailbox::create([
             'local_part' => $localPart,
             'address' => $localPart.'@'.$domain,
             'token' => Str::random(48),
             'lifespan' => $lifespan,
+            'visibility' => $visibility,
+            'pin_hash' => $pinHash,
+            'prefix_alias' => $prefix !== '' ? $prefix : null,
+            'telegram_chat_id' => ! empty($options['telegram_chat_id']) ? (string) $options['telegram_chat_id'] : null,
+            'burn_after_read' => (bool) ($options['burn_after_read'] ?? false),
+            'extended_count' => 0,
+            'lookup_count' => 0,
             'expires_at' => $expiresAt,
             'ip_created' => $ip,
             'last_accessed_at' => now(),
         ]);
+    }
+
+    public static function generateUniqueLocalPart(string $prefix = ''): string
+    {
+        for ($attempt = 0; $attempt < 8; $attempt++) {
+            $random = Str::lower(Str::random($prefix !== '' ? 8 : 10));
+            $candidate = $prefix !== '' ? "{$prefix}.{$random}" : $random;
+            if (! Mailbox::where('local_part', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        throw new RuntimeException('Unable to generate unique mailbox address.');
+    }
+
+    public static function computeExpiresAt(string $lifespan, $baseTime = null)
+    {
+        $base = $baseTime ? $baseTime->copy() : now();
+
+        return match ($lifespan) {
+            '1h' => $base->addHour(),
+            '1d' => $base->addDay(),
+            '7d' => $base->addDays(7),
+            '30d' => $base->addDays(30),
+            'forever' => null,
+            default => throw new InvalidArgumentException("Invalid lifespan: {$lifespan}"),
+        };
+    }
+
+    public static function extend(Mailbox $mailbox, string $lifespan): Mailbox
+    {
+        if ($mailbox->lifespan === 'forever' || $mailbox->expires_at === null) {
+            throw new InvalidArgumentException('Mailbox dengan masa aktif selamanya tidak perlu diperpanjang.');
+        }
+
+        if ($lifespan === 'forever' || ! in_array($lifespan, self::VALID_LIFESPANS, true)) {
+            throw new InvalidArgumentException('Pilihan perpanjangan tidak valid.');
+        }
+
+        if ($mailbox->extended_count >= self::MAX_EXTEND_COUNT) {
+            throw new InvalidArgumentException('Batas perpanjangan maksimal (5x) telah tercapai.');
+        }
+
+        $base = $mailbox->expires_at->isFuture() ? $mailbox->expires_at : now();
+        $newExpiresAt = self::computeExpiresAt($lifespan, $base);
+
+        $mailbox->update([
+            'expires_at' => $newExpiresAt,
+            'extended_count' => $mailbox->extended_count + 1,
+        ]);
+
+        return $mailbox->fresh();
+    }
+
+    public static function rotate(Mailbox $mailbox): Mailbox
+    {
+        $domain = (string) config('tempmail.domain', 'sahaja-ai.my.id');
+        $newLocalPart = self::generateUniqueLocalPart((string) ($mailbox->prefix_alias ?? ''));
+
+        $mailbox->update([
+            'local_part' => $newLocalPart,
+            'address' => $newLocalPart.'@'.$domain,
+        ]);
+
+        return $mailbox->fresh();
     }
 
     public static function findByToken(string $token): ?Mailbox
@@ -56,11 +127,56 @@ class MailboxService
         return Mailbox::where('token', $token)->first();
     }
 
+    public static function cleanupAttachmentsForMailbox(int $mailboxId): void
+    {
+        $dir = "private/temp_attachments/{$mailboxId}";
+        if (Storage::disk('local')->exists($dir)) {
+            Storage::disk('local')->deleteDirectory($dir);
+        }
+    }
+
+    public static function cleanupAttachmentsForEmail(TempEmail $email): void
+    {
+        $attachments = is_array($email->attachments_meta) ? $email->attachments_meta : [];
+        foreach ($attachments as $att) {
+            if (! empty($att['stored_path']) && Storage::disk('local')->exists($att['stored_path'])) {
+                Storage::disk('local')->delete($att['stored_path']);
+            }
+        }
+    }
+
     public static function purgeExpired(): int
     {
-        return Mailbox::whereNotNull('expires_at')
+        $expiredIds = Mailbox::whereNotNull('expires_at')
             ->where('expires_at', '<', now())
-            ->delete();
+            ->pluck('id');
+
+        foreach ($expiredIds as $id) {
+            self::cleanupAttachmentsForMailbox((int) $id);
+        }
+
+        if ($expiredIds->isEmpty()) {
+            return 0;
+        }
+
+        return Mailbox::whereIn('id', $expiredIds)->delete();
+    }
+
+    public static function purgeOldestForever(int $limit = 10): int
+    {
+        $ids = Mailbox::whereNull('expires_at')
+            ->orderByRaw('COALESCE(last_accessed_at, created_at) ASC')
+            ->limit($limit)
+            ->pluck('id');
+
+        foreach ($ids as $id) {
+            self::cleanupAttachmentsForMailbox((int) $id);
+        }
+
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
+        return Mailbox::whereIn('id', $ids)->delete();
     }
 }
-

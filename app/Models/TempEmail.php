@@ -18,10 +18,17 @@ class TempEmail extends Model
         'sender_email',
         'recipient_email',
         'subject',
+        'thread_id',
+        'otp_code',
+        'label',
         'body_html',
         'body_text',
+        'attachments_meta',
         'size_kb',
+        'phishing_score',
+        'ai_summary',
         'is_admin_message',
+        'is_internal',
         'is_read',
         'is_starred',
         'is_deleted',
@@ -34,7 +41,10 @@ class TempEmail extends Model
      */
     protected $casts = [
         'size_kb' => 'integer',
+        'phishing_score' => 'integer',
+        'attachments_meta' => 'array',
         'is_admin_message' => 'boolean',
+        'is_internal' => 'boolean',
         'is_read' => 'boolean',
         'is_starred' => 'boolean',
         'is_deleted' => 'boolean',
@@ -66,19 +76,26 @@ class TempEmail extends Model
     {
         $rawPreview = $this->body_text ?: strip_tags((string) ($this->body_html ?? ''));
         $cleanPreview = trim(preg_replace('/\s+/', ' ', $rawPreview) ?? '');
+        $attachments = is_array($this->attachments_meta) ? $this->attachments_meta : [];
 
         return [
             'id' => $this->id,
             'sender_name' => $this->sender_name ?: $this->sender_email ?: 'Unknown',
             'sender_email' => $this->sender_email,
             'subject' => $this->subject ?: '(no subject)',
-            'preview' => Str::limit($cleanPreview, 90),
+            'preview' => Str::limit($cleanPreview, 110),
             'received_at' => $this->received_at?->toIso8601String(),
             'is_read' => $this->is_read,
             'is_starred' => $this->is_starred,
             'is_admin_message' => $this->is_admin_message,
+            'is_internal' => $this->is_internal,
             'has_html' => ! empty($this->body_html),
+            'otp_code' => $this->otp_code,
+            'label' => $this->label ?: 'inbox',
+            'thread_id' => $this->thread_id,
+            'has_attachments' => count($attachments) > 0,
+            'attachments_count' => count($attachments),
+            'phishing_score' => $this->phishing_score,
         ];
     }
 }
-

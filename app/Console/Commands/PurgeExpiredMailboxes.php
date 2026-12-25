@@ -11,15 +11,24 @@ class PurgeExpiredMailboxes extends Command
 {
     protected $signature = 'tempmail:purge';
 
-    protected $description = 'Purge expired mailboxes and trash emails older than 7 days';
+    protected $description = 'Purge expired mailboxes, old trash emails, and orphaned attachment files';
 
     public function handle(): int
     {
         $mailboxes = MailboxService::purgeExpired();
-        $oldTrash = TempEmail::where('is_deleted', true)
+
+        $oldTrashEmails = TempEmail::where('is_deleted', true)
             ->whereNotNull('deleted_at')
             ->where('deleted_at', '<', now()->subDays(7))
-            ->delete();
+            ->get();
+
+        foreach ($oldTrashEmails as $email) {
+            MailboxService::cleanupAttachmentsForEmail($email);
+        }
+
+        $oldTrash = $oldTrashEmails->isNotEmpty()
+            ? TempEmail::whereIn('id', $oldTrashEmails->pluck('id'))->delete()
+            : 0;
 
         $message = "Purged {$mailboxes} expired mailboxes, {$oldTrash} old trash emails";
 
@@ -29,4 +38,3 @@ class PurgeExpiredMailboxes extends Command
         return self::SUCCESS;
     }
 }
-

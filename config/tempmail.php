@@ -12,5 +12,19 @@ return [
         '30d' => ['label' => '30 hari', 'minutes' => 43200],
         'forever' => ['label' => 'Selamanya', 'minutes' => null],
     ],
+    'suite' => [
+        'ai' => [
+            'url' => env('AI_PROVIDER_URL'),
+            'api_key' => env('AI_API_KEY'),
+            'auto_label' => filter_var(env('MAIL_AI_AUTO_LABEL', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+        'cloud_sahaja' => [
+            'url' => env('CLOUD_SAHAJA_API_URL'),
+            'api_key' => env('CLOUD_SAHAJA_API_KEY'),
+        ],
+        'telegram' => [
+            'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+            'webhook_secret' => env('TELEGRAM_TEMPMAIL_WEBHOOK_SECRET', env('TELEGRAM_TEMPMAl_WEBHOOK_SECRET')),
+        ],
+    ],
 ];
-

@@ -32,6 +32,12 @@
                     Mailboxes
                 </a>
                 <a
+                    href="{{ route('admin.lookup-logs.index') }}"
+                    class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('admin.lookup-logs.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}"
+                >
+                    Lookup Logs
+                </a>
+                <a
                     href="{{ route('admin.compose') }}"
                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('admin.compose') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}"
                 >

@@ -71,6 +71,13 @@
                 >{{ old('body') }}</textarea>
             </div>
 
+            <div>
+                <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                    <input type="checkbox" name="notify_telegram" value="1" {{ old('notify_telegram') ? 'checked' : '' }}>
+                    <span>Kirim juga notifikasi Telegram (jika mailbox terhubung ke bot)</span>
+                </label>
+            </div>
+
             <div class="flex justify-end">
                 <button
                     type="submit"
