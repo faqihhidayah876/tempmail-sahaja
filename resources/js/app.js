@@ -18,6 +18,7 @@ window.mailApp = () => ({
     showMobileFabMenu: false,
     showSwitcher: false,
     showMobileSidebar: false,
+    sidebarCollapsed: false,
 
     // Generate form
     selectedLifespan: '1d',
@@ -106,6 +107,7 @@ window.mailApp = () => ({
 
     async init() {
         this.darkMode = localStorage.getItem('sahaja_dark') === '1';
+        this.sidebarCollapsed = localStorage.getItem('sahaja_sidebar_collapsed') === '1';
         this.notificationsEnabled =
             typeof Notification !== 'undefined' &&
             Notification.permission === 'granted' &&
@@ -1138,6 +1140,15 @@ window.mailApp = () => ({
     toggleDarkMode() {
         this.darkMode = !this.darkMode;
         localStorage.setItem('sahaja_dark', this.darkMode ? '1' : '0');
+    },
+
+    toggleSidebar() {
+        if (window.innerWidth >= 768) {
+            this.sidebarCollapsed = !this.sidebarCollapsed;
+            localStorage.setItem('sahaja_sidebar_collapsed', this.sidebarCollapsed ? '1' : '0');
+        } else {
+            this.showMobileSidebar = !this.showMobileSidebar;
+        }
     },
 
     activeMailbox() {

@@ -9,7 +9,9 @@ use App\Http\Controllers\Api\ShareController;
 use App\Http\Controllers\Web\MailAppController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [MailAppController::class, 'index'])->name('home');
+Route::get('/', [MailAppController::class, 'landing'])->name('landing');
+Route::get('/app', [MailAppController::class, 'index'])->name('home');
+Route::redirect('/mail', '/app');
 Route::get('/s/{share_token}', [ShareController::class, 'show'])->name('share.show');
 
 Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('admin.login');

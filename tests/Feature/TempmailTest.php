@@ -24,13 +24,26 @@ class TempmailTest extends TestCase
         config(['tempmail.suite.telegram.bot_token' => '123456:fake-token']);
     }
 
-    public function test_public_home_page_loads(): void
+    public function test_landing_page_loads_at_root(): void
     {
         $response = $this->get('/');
         $response->assertOk();
         $response->assertSee('SAHAJA Mail');
+        $response->assertSee('/app', false);
+        $response->assertSee('4Ovs1cD1.png', false);
+    }
+
+    public function test_public_home_page_loads(): void
+    {
+        $response = $this->get('/app');
+        $response->assertOk();
+        $response->assertSee('SAHAJA Mail');
+        $response->assertSee('mailApp()', false);
+        $response->assertSee('toggleSidebar()', false);
         $response->assertSee('sandbox=""', false);
         $response->assertSee('/manifest.webmanifest', false);
+
+        $this->get('/mail')->assertRedirect('/app');
     }
 
     public function test_can_generate_mailbox_and_read_info(): void

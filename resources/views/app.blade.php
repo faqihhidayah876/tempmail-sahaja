@@ -13,20 +13,21 @@
 
     <!-- Topbar (Desktop Gmail 64px + Mobile Gmail Pill Search Bar) -->
     <header class="h-16 shrink-0 sticky top-0 z-30 bg-[#f6f8fc] dark:bg-[#1f1f1f] px-2 md:px-4 flex items-center gap-1.5 md:gap-4">
-        <!-- Left: Hamburger (Mobile) + Logo (Desktop) -->
+        <!-- Left: Hamburger (Desktop + Mobile) + Logo (Desktop) -->
         <div class="flex items-center gap-1 md:gap-2 shrink-0 md:w-60">
             <button
                 type="button"
-                @click="showMobileSidebar = !showMobileSidebar"
-                class="md:hidden h-10 w-10 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#2d2e30] transition cursor-pointer shrink-0"
-                aria-label="Toggle menu"
+                @click="toggleSidebar()"
+                class="h-10 w-10 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#2d2e30] transition cursor-pointer shrink-0"
+                aria-label="Toggle sidebar"
+                title="Lipat / buka sidebar"
             >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                 </svg>
             </button>
 
-            <a href="/" class="hidden md:flex h-12 items-center overflow-hidden shrink-0" aria-label="SAHAJA Mail">
+            <a href="{{ route('landing') }}" class="hidden md:flex h-12 items-center overflow-hidden shrink-0" aria-label="SAHAJA Mail" title="Beranda SAHAJA Mail">
                 <img
                     src="https://cdn.dbimg.app/4Ovs1cD1.png"
                     alt="logo-samping-tempmail-sahaja.png"
@@ -227,20 +228,20 @@
             class="fixed inset-0 z-40 bg-black/50 md:hidden"
         ></div>
 
-        <!-- Sidebar (Desktop static w-64 #f6f8fc, Mobile slide-over drawer) -->
+        <!-- Sidebar (Desktop collapsible w-64 <-> w-[72px], Mobile slide-over drawer always expanded) -->
         <aside
-            class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] md:static md:z-auto md:w-64 md:max-w-none shrink-0 bg-[#f6f8fc] dark:bg-[#1f1f1f] shadow-2xl md:shadow-none flex flex-col transform transition-transform duration-200 ease-out md:translate-x-0"
-            :class="showMobileSidebar ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
+            class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] md:static md:z-auto md:max-w-none shrink-0 bg-[#f6f8fc] dark:bg-[#1f1f1f] shadow-2xl md:shadow-none flex flex-col transform transition-all duration-200 ease-out md:translate-x-0"
+            :class="[showMobileSidebar ? 'translate-x-0' : '-translate-x-full md:translate-x-0', sidebarCollapsed ? 'md:w-[72px]' : 'md:w-64']"
         >
             <!-- Mobile Drawer Header -->
             <div class="md:hidden h-16 px-4 flex items-center justify-between shrink-0">
-                <div class="h-12 flex items-center overflow-hidden">
+                <a href="{{ route('landing') }}" class="h-12 flex items-center overflow-hidden">
                     <img
                         src="https://cdn.dbimg.app/4Ovs1cD1.png"
                         alt="logo-samping-tempmail-sahaja.png"
                         class="h-32 w-auto max-w-none object-contain -mx-3"
                     >
-                </div>
+                </a>
                 <button
                     type="button"
                     @click="showMobileSidebar = false"
@@ -254,147 +255,184 @@
             </div>
 
             <!-- Primary Actions (Gmail Compose + Mailbox Baru + Cek Inbox) -->
-            <div class="px-3 pt-2 pb-3 flex flex-col gap-2 shrink-0">
+            <div class="px-3 pt-2 pb-3 flex flex-col gap-2 shrink-0" :class="sidebarCollapsed && 'md:px-2 md:items-center'">
                 <button
                     type="button"
                     @click="activeToken ? openCompose() : (showGenerateModal = true, showMobileSidebar = false)"
+                    :title="activeToken ? 'Tulis Email' : 'Mailbox Baru'"
                     class="inline-flex items-center gap-3 h-14 px-5 rounded-2xl bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] font-semibold text-[15px] shadow-sm hover:shadow-md hover:bg-[#a8d8ff] dark:hover:bg-[#0b57d0] dark:hover:text-white transition w-fit min-w-[148px] cursor-pointer"
+                    :class="sidebarCollapsed && 'md:w-12 md:h-12 md:min-w-0 md:px-0 md:justify-center md:rounded-full'"
                 >
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
                     </svg>
-                    <span x-text="activeToken ? 'Tulis' : 'Mailbox Baru'"></span>
+                    <span :class="sidebarCollapsed && 'md:hidden'" x-text="activeToken ? 'Tulis' : 'Mailbox Baru'"></span>
                 </button>
 
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5" :class="sidebarCollapsed && 'md:flex-col md:w-full'">
                     <button
                         type="button"
                         @click="showGenerateModal = true; showMobileSidebar = false"
-                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
+                        title="Buat Mailbox Baru"
+                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center justify-center gap-1 transition cursor-pointer"
+                        :class="sidebarCollapsed && 'md:flex-none md:w-10 md:h-10 md:px-0'"
                     >
-                        + Mailbox
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        <span :class="sidebarCollapsed && 'md:hidden'">Mailbox</span>
                     </button>
                     <button
                         type="button"
                         @click="showLookupModal = true; showMobileSidebar = false"
-                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
+                        title="Cek Inbox via Alamat"
+                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center justify-center gap-1 transition cursor-pointer"
+                        :class="sidebarCollapsed && 'md:flex-none md:w-10 md:h-10 md:px-0'"
                     >
-                        Cek Inbox
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
+                        <span :class="sidebarCollapsed && 'md:hidden'">Cek Inbox</span>
                     </button>
                 </div>
             </div>
 
             <!-- Folder & Label Navigation Pills -->
-            <nav class="px-3 space-y-0.5 shrink-0">
+            <nav class="px-3 space-y-0.5 shrink-0" :class="sidebarCollapsed && 'md:px-2'">
                 <button
                     type="button"
                     @click="setFolder('inbox')"
-                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'inbox'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    title="Kotak Masuk"
+                    class="relative w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
+                    :class="[
+                        currentFolder === 'inbox'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
                     </svg>
-                    <span class="truncate">Kotak Masuk</span>
-                    <span x-show="(mailboxInfo?.counts?.unread || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.unread" class="ml-auto text-xs font-bold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">Kotak Masuk</span>
+                    <span x-show="(mailboxInfo?.counts?.unread || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.unread" class="ml-auto text-xs font-bold" :class="sidebarCollapsed && 'md:hidden'"></span>
+                    <span x-show="sidebarCollapsed && (mailboxInfo?.counts?.unread || 0) > 0" x-cloak class="hidden md:block absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0b57d0] dark:bg-[#a8c7fa]"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('sent')"
+                    title="Terkirim"
                     class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'sent'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    :class="[
+                        currentFolder === 'sent'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
                     </svg>
-                    <span class="truncate">Terkirim</span>
-                    <span x-show="(mailboxInfo?.counts?.sent || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.sent" class="ml-auto text-xs font-semibold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">Terkirim</span>
+                    <span x-show="(mailboxInfo?.counts?.sent || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.sent" class="ml-auto text-xs font-semibold" :class="sidebarCollapsed && 'md:hidden'"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('otp')"
+                    title="OTP"
                     class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'otp'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    :class="[
+                        currentFolder === 'otp'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                     </svg>
-                    <span class="truncate">OTP</span>
-                    <span x-show="(mailboxInfo?.counts?.otp || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.otp" class="ml-auto text-xs font-semibold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">OTP</span>
+                    <span x-show="(mailboxInfo?.counts?.otp || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.otp" class="ml-auto text-xs font-semibold" :class="sidebarCollapsed && 'md:hidden'"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('important')"
+                    title="Penting"
                     class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'important'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    :class="[
+                        currentFolder === 'important'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
                     </svg>
-                    <span class="truncate">Penting</span>
-                    <span x-show="(mailboxInfo?.counts?.important || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.important" class="ml-auto text-xs font-semibold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">Penting</span>
+                    <span x-show="(mailboxInfo?.counts?.important || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.important" class="ml-auto text-xs font-semibold" :class="sidebarCollapsed && 'md:hidden'"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('promo')"
+                    title="Promo"
                     class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'promo'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    :class="[
+                        currentFolder === 'promo'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                     </svg>
-                    <span class="truncate">Promo</span>
-                    <span x-show="(mailboxInfo?.counts?.promo || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.promo" class="ml-auto text-xs font-semibold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">Promo</span>
+                    <span x-show="(mailboxInfo?.counts?.promo || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.promo" class="ml-auto text-xs font-semibold" :class="sidebarCollapsed && 'md:hidden'"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('starred')"
+                    title="Berbintang"
                     class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'starred'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    :class="[
+                        currentFolder === 'starred'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
                     </svg>
-                    <span class="truncate">Berbintang</span>
-                    <span x-show="(mailboxInfo?.counts?.starred || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.starred" class="ml-auto text-xs font-semibold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">Berbintang</span>
+                    <span x-show="(mailboxInfo?.counts?.starred || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.starred" class="ml-auto text-xs font-semibold" :class="sidebarCollapsed && 'md:hidden'"></span>
                 </button>
 
                 <button
                     type="button"
                     @click="setFolder('trash')"
+                    title="Sampah"
                     class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
-                    :class="currentFolder === 'trash'
-                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
-                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                    :class="[
+                        currentFolder === 'trash'
+                            ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                            : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                        sidebarCollapsed && 'md:w-10 md:h-10 md:mx-auto md:px-0 md:justify-center'
+                    ]"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                     </svg>
-                    <span class="truncate">Sampah</span>
-                    <span x-show="(mailboxInfo?.counts?.trash || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.trash" class="ml-auto text-xs font-semibold"></span>
+                    <span class="truncate" :class="sidebarCollapsed && 'md:hidden'">Sampah</span>
+                    <span x-show="(mailboxInfo?.counts?.trash || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.trash" class="ml-auto text-xs font-semibold" :class="sidebarCollapsed && 'md:hidden'"></span>
                 </button>
             </nav>
 
             <!-- Section: MY MAILBOXES -->
-            <div class="mt-4 px-3 flex-1 min-h-0 overflow-y-auto gmail-scroll">
-                <div class="flex items-center justify-between px-4 mb-1">
+            <div class="mt-4 px-3 flex-1 min-h-0 overflow-y-auto gmail-scroll" :class="sidebarCollapsed && 'md:px-2'">
+                <div class="flex items-center justify-between px-4 mb-1" :class="sidebarCollapsed && 'md:hidden'">
                     <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6]">
                         My Mailboxes
                     </span>
@@ -410,22 +448,35 @@
                     </button>
                 </div>
 
-                <div class="space-y-0.5">
+                <div class="space-y-1">
                     <template x-for="m in mailboxes" :key="m.token">
                         <div
                             @click="switchMailbox(m.token)"
+                            :title="m.address"
                             class="group flex items-center gap-2 h-9 px-4 rounded-full text-[13px] cursor-pointer transition min-w-0"
-                            :class="m.token === activeToken
-                                ? 'bg-[#d3e3fd]/70 dark:bg-[#0842a0]/60 text-[#001d35] dark:text-[#d3e3fd] font-semibold'
-                                : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                            :class="[
+                                m.token === activeToken
+                                    ? 'bg-[#d3e3fd]/70 dark:bg-[#0842a0]/60 text-[#001d35] dark:text-[#d3e3fd] font-semibold'
+                                    : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]',
+                                sidebarCollapsed && 'md:w-9 md:h-9 md:mx-auto md:px-0 md:justify-center'
+                            ]"
                         >
-                            <span class="truncate flex-1 min-w-0" :class="isMailboxExpired(m) && 'line-through opacity-60'" x-text="m.address"></span>
-                            <span x-show="(m.unread || 0) > 0" x-text="m.unread" class="text-[11px] font-semibold shrink-0"></span>
+                            <!-- Collapsed Desktop Avatar Initial -->
+                            <span
+                                x-show="sidebarCollapsed"
+                                class="hidden md:flex h-9 w-9 rounded-full bg-[#1a73e8]/15 text-[#1a73e8] dark:bg-[#a8c7fa]/20 dark:text-[#a8c7fa] text-xs font-semibold items-center justify-center shrink-0"
+                                :class="m.token === activeToken && 'ring-2 ring-[#0b57d0] dark:ring-[#a8c7fa]'"
+                                x-text="initials(m.address)"
+                            ></span>
+
+                            <span class="truncate flex-1 min-w-0" :class="[isMailboxExpired(m) && 'line-through opacity-60', sidebarCollapsed && 'md:hidden']" x-text="m.address"></span>
+                            <span x-show="(m.unread || 0) > 0" x-text="m.unread" class="text-[11px] font-semibold shrink-0" :class="sidebarCollapsed && 'md:hidden'"></span>
                             <button
                                 type="button"
                                 @click.stop="removeMailbox(m.token)"
                                 title="Hapus dari daftar"
                                 class="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 hover:text-red-600 dark:hover:text-red-400 shrink-0 transition cursor-pointer"
+                                :class="sidebarCollapsed && 'md:hidden'"
                             >
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -437,7 +488,7 @@
             </div>
 
             <!-- Sidebar Footer -->
-            <div class="mt-auto pt-3 pb-3 px-5 border-t border-[#e8eaed] dark:border-[#2d2e30] text-[11px] text-[#5f6368] dark:text-[#9aa0a6] flex items-center justify-between shrink-0">
+            <div class="mt-auto pt-3 pb-3 px-5 border-t border-[#e8eaed] dark:border-[#2d2e30] text-[11px] text-[#5f6368] dark:text-[#9aa0a6] flex items-center justify-between shrink-0" :class="sidebarCollapsed && 'md:hidden'">
                 <span>Receive-only</span>
                 <span>Auto-refresh 30s</span>
             </div>

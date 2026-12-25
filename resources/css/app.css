@@ -12,8 +12,49 @@
         sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+html {
+    scroll-behavior: smooth;
+}
+
 [x-cloak] {
     display: none !important;
+}
+
+/* Landing page mesh gradient & scroll reveal */
+.landing-mesh {
+    background-image:
+        radial-gradient(at 15% 15%, rgba(11, 87, 208, 0.14) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(56, 189, 248, 0.16) 0px, transparent 48%),
+        radial-gradient(at 50% 90%, rgba(26, 115, 232, 0.08) 0px, transparent 55%);
+}
+
+.dark .landing-mesh {
+    background-image:
+        radial-gradient(at 15% 15%, rgba(11, 87, 208, 0.28) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(56, 189, 248, 0.2) 0px, transparent 48%),
+        radial-gradient(at 50% 90%, rgba(96, 165, 250, 0.12) 0px, transparent 55%);
+}
+
+.reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    .reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
 }
 
 /* Thin Gmail-style scrollbars */

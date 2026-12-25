@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sahaja-mail-shell-v2';
+const CACHE_NAME = 'sahaja-mail-shell-v3';
 const SHELL_ASSETS = [
   '/manifest.webmanifest',
 ];
@@ -32,6 +32,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first for HTML navigations (/ and /app) without caching 500s
+  if (event.request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/app')) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   // Cache-first only for immutable Vite build assets
   if (url.pathname.startsWith('/build/assets/')) {
     event.respondWith(
@@ -48,4 +56,3 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
-
