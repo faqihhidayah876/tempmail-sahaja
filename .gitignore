@@ -25,3 +25,13 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /database/*.sqlite
+**/node_modules/
+cloudflare/email-worker/node_modules/
+cloudflare/email-worker/.wrangler/
+.wrangler/
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+database/*.sqlite
+database/*.sqlite-*

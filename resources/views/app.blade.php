@@ -253,35 +253,33 @@
                 </button>
             </div>
 
-            <!-- Primary Actions -->
+            <!-- Primary Actions (Gmail Compose + Mailbox Baru + Cek Inbox) -->
             <div class="px-3 pt-2 pb-3 flex flex-col gap-2 shrink-0">
                 <button
                     type="button"
-                    @click="showGenerateModal = true; showMobileSidebar = false"
-                    class="inline-flex items-center gap-3 h-14 px-5 rounded-2xl bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] font-semibold text-[15px] shadow-sm hover:shadow-md hover:bg-[#a8d8ff] dark:hover:bg-[#0b57d0] dark:hover:text-white transition w-fit min-w-[162px] cursor-pointer"
+                    @click="activeToken ? openCompose() : (showGenerateModal = true, showMobileSidebar = false)"
+                    class="inline-flex items-center gap-3 h-14 px-5 rounded-2xl bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] font-semibold text-[15px] shadow-sm hover:shadow-md hover:bg-[#a8d8ff] dark:hover:bg-[#0b57d0] dark:hover:text-white transition w-fit min-w-[148px] cursor-pointer"
                 >
-                    <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
                     </svg>
-                    <span>Mailbox Baru</span>
+                    <span x-text="activeToken ? 'Tulis' : 'Mailbox Baru'"></span>
                 </button>
 
                 <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        @click="showGenerateModal = true; showMobileSidebar = false"
+                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
+                    >
+                        + Mailbox
+                    </button>
                     <button
                         type="button"
                         @click="showLookupModal = true; showMobileSidebar = false"
                         class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
                     >
                         Cek Inbox
-                    </button>
-                    <button
-                        type="button"
-                        x-show="activeToken"
-                        x-cloak
-                        @click="showInternalComposeModal = true; showMobileSidebar = false"
-                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] transition cursor-pointer"
-                    >
-                        Kirim Internal
                     </button>
                 </div>
             </div>
@@ -301,6 +299,21 @@
                     </svg>
                     <span class="truncate">Kotak Masuk</span>
                     <span x-show="(mailboxInfo?.counts?.unread || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.unread" class="ml-auto text-xs font-bold"></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="setFolder('sent')"
+                    class="w-full flex items-center gap-3.5 h-9 px-4 rounded-full text-[13.5px] transition cursor-pointer select-none"
+                    :class="currentFolder === 'sent'
+                        ? 'bg-[#d3e3fd] dark:bg-[#0842a0] text-[#001d35] dark:text-[#d3e3fd] font-bold'
+                        : 'text-[#444746] dark:text-[#c4c7c5] font-medium hover:bg-[#eaebef] dark:hover:bg-[#2d2e30]'"
+                >
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                    </svg>
+                    <span class="truncate">Terkirim</span>
+                    <span x-show="(mailboxInfo?.counts?.sent || 0) > 0" x-cloak x-text="mailboxInfo?.counts?.sent" class="ml-auto text-xs font-semibold"></span>
                 </button>
 
                 <button
@@ -506,14 +519,30 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5 min-w-0">
                                     <span class="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="mailboxInfo?.address || activeMailbox()?.address"></span>
+                                    <button
+                                        type="button"
+                                        @click="openRenameModal()"
+                                        title="Ubah nama email"
+                                        aria-label="Ubah nama email"
+                                        class="h-6 w-6 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-black/5 dark:hover:bg-white/10 shrink-0 transition cursor-pointer"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                                        </svg>
+                                    </button>
                                     <span x-show="mailboxInfo?.visibility === 'private'" x-cloak class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 shrink-0">Private</span>
                                 </div>
-                                <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6]" x-text="formatExpiry(mailboxInfo?.expires_at)"></div>
+                                <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] flex items-center gap-2">
+                                    <span x-text="formatExpiry(mailboxInfo?.expires_at)"></span>
+                                    <span x-show="(mailboxInfo?.aliases || []).length > 0" x-cloak class="text-[10px] text-[#0b57d0] dark:text-[#a8c7fa]" x-text="'+' + (mailboxInfo?.aliases || []).length + ' alias'"></span>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
+                            <div class="flex items-center gap-0.5 shrink-0">
                                 <button
                                     type="button"
                                     @click="copyAddress()"
+                                    title="Salin alamat"
+                                    aria-label="Salin alamat"
                                     class="px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] transition cursor-pointer"
                                 >
                                     Salin
@@ -522,7 +551,8 @@
                                     type="button"
                                     @click="openShareModal()"
                                     title="Bagikan Inbox (Read-Only + QR)"
-                                    class="h-7 w-7 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                                    aria-label="Bagikan Inbox"
+                                    class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
                                 >
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
@@ -532,7 +562,8 @@
                                     type="button"
                                     @click="showSettingsModal = true"
                                     title="Pengaturan Mailbox"
-                                    class="h-7 w-7 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                                    aria-label="Pengaturan Mailbox"
+                                    class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
                                 >
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -544,7 +575,7 @@
 
                         <!-- Mobile Horizontal Label Chips -->
                         <div class="md:hidden px-3 py-2 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center gap-1.5 overflow-x-auto shrink-0">
-                            <template x-for="tab in [{k:'inbox',l:'Semua'},{k:'otp',l:'OTP'},{k:'important',l:'Penting'},{k:'promo',l:'Promo'},{k:'starred',l:'Bintang'},{k:'trash',l:'Sampah'}]" :key="tab.k">
+                            <template x-for="tab in [{k:'inbox',l:'Semua'},{k:'sent',l:'Terkirim'},{k:'otp',l:'OTP'},{k:'important',l:'Penting'},{k:'promo',l:'Promo'},{k:'starred',l:'Bintang'},{k:'trash',l:'Sampah'}]" :key="tab.k">
                                 <button
                                     type="button"
                                     @click="setFolder(tab.k)"
@@ -855,33 +886,46 @@
                                         </template>
                                     </div>
 
-                                    <!-- Suite Actions: AI + Cloud -->
-                                    <div class="flex items-center gap-1 flex-wrap">
+                                    <!-- Suite Actions: Compact Gmail Icon Buttons -->
+                                    <div class="flex items-center gap-1">
                                         <button
                                             type="button"
                                             @click="runAiSummarize()"
                                             :disabled="aiSummaryLoading"
-                                            class="h-8 px-2.5 rounded-full text-xs font-medium bg-[#eaf1fb] dark:bg-[#2d2e30] text-[#001d35] dark:text-[#d3e3fd] hover:bg-[#d3e3fd] dark:hover:bg-[#3c4043] disabled:opacity-60 transition cursor-pointer"
+                                            title="Ringkas dengan SAHAJA AI"
+                                            aria-label="Ringkas dengan SAHAJA AI"
+                                            class="h-9 px-2.5 lg:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#eaf1fb] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
                                         >
-                                            <span x-show="!aiSummaryLoading">Ringkas AI</span>
-                                            <span x-show="aiSummaryLoading" x-cloak>Meringkas...</span>
+                                            <svg class="w-4 h-4 shrink-0" :class="aiSummaryLoading && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                                            </svg>
+                                            <span class="hidden lg:inline" x-text="aiSummaryLoading ? 'Meringkas...' : 'Ringkas AI'"></span>
                                         </button>
+
                                         <button
                                             type="button"
                                             @click="runAiPhishing()"
                                             :disabled="aiPhishingLoading"
-                                            class="h-8 px-2.5 rounded-full text-xs font-medium bg-[#f1f3f4] dark:bg-[#2d2e30] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e2e7eb] dark:hover:bg-[#3c4043] disabled:opacity-60 transition cursor-pointer"
+                                            title="Cek Phishing"
+                                            aria-label="Cek Phishing"
+                                            class="h-9 w-9 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
                                         >
-                                            <span x-show="!aiPhishingLoading">Cek Phishing</span>
-                                            <span x-show="aiPhishingLoading" x-cloak>Memeriksa...</span>
+                                            <svg class="w-[18px] h-[18px]" :class="aiPhishingLoading && 'animate-pulse'" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                                            </svg>
                                         </button>
+
                                         <button
                                             type="button"
                                             @click="saveEmailToCloud()"
                                             :disabled="cloudSaving"
-                                            class="h-8 px-2.5 rounded-full text-xs font-medium border border-[#e0e3e7] dark:border-[#3c4043] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f2f6fc] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
+                                            title="Simpan ke Cloud Sahaja"
+                                            aria-label="Simpan ke Cloud Sahaja"
+                                            class="h-9 w-9 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
                                         >
-                                            Cloud Sahaja
+                                            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                                            </svg>
                                         </button>
                                     </div>
                                 </div>
@@ -985,19 +1029,38 @@
         </main>
     </div>
 
-    <!-- Mobile FAB (Bottom-Right New Mailbox Button, Gmail style) -->
-    <button
-        type="button"
-        x-show="activeToken && !selectedEmail"
-        x-cloak
-        @click="showGenerateModal = true"
-        title="Mailbox Baru"
-        class="md:hidden fixed bottom-5 right-5 z-30 h-14 w-14 rounded-2xl shadow-lg bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] hover:bg-[#a8d8ff] flex items-center justify-center transition cursor-pointer"
-    >
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-        </svg>
-    </button>
+    <!-- Mobile FAB Menu (Tulis Email + Mailbox Baru) -->
+    <div x-show="activeToken && !selectedEmail" x-cloak class="md:hidden fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2" @click.outside="showMobileFabMenu = false">
+        <div x-show="showMobileFabMenu" x-transition class="flex flex-col items-end gap-2 mb-1">
+            <button
+                type="button"
+                @click="openCompose()"
+                class="px-4 py-2.5 rounded-full shadow-lg bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2 cursor-pointer"
+            >
+                <svg class="w-4 h-4 text-[#0b57d0] dark:text-[#a8c7fa]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                <span>Tulis Email</span>
+            </button>
+            <button
+                type="button"
+                @click="showMobileFabMenu = false; showGenerateModal = true"
+                class="px-4 py-2.5 rounded-full shadow-lg bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2 cursor-pointer"
+            >
+                <svg class="w-4 h-4 text-[#0b57d0] dark:text-[#a8c7fa]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>Mailbox Baru</span>
+            </button>
+        </div>
+
+        <button
+            type="button"
+            @click="showMobileFabMenu = !showMobileFabMenu"
+            title="Aksi Cepat"
+            class="h-14 w-14 rounded-2xl shadow-lg bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] hover:bg-[#a8d8ff] flex items-center justify-center transition cursor-pointer"
+        >
+            <svg class="w-6 h-6 transition-transform" :class="showMobileFabMenu && 'rotate-45'" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+        </button>
+    </div>
 
     <!-- Generate Mailbox Modal -->
     <div
@@ -1078,7 +1141,7 @@
                     type="text"
                     x-model="lookupAddress"
                     @keydown.enter="submitLookup()"
-                    placeholder="contoh: abc123@{{ config('tempmail.domain') }}"
+                    placeholder="contoh: abc123&#64;{{ config('tempmail.domain') }}"
                     class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm"
                 >
             </div>
@@ -1201,34 +1264,123 @@
         </div>
     </div>
 
-    <!-- Internal Compose Modal (SAHAJA-to-SAHAJA) -->
+    <!-- Floating Gmail Compose Window (Desktop floating bottom-right / Mobile fullscreen) -->
     <div
-        x-show="showInternalComposeModal"
+        x-show="showComposeModal"
+        x-cloak
+        x-transition
+        class="fixed z-[95] inset-0 md:inset-auto md:bottom-0 md:right-4 md:w-[480px] md:max-w-[95vw] bg-white dark:bg-[#1e1f20] md:rounded-t-2xl shadow-2xl border border-[#e0e3e7] dark:border-[#3c4043] flex flex-col overflow-hidden"
+        :class="composeMinimized ? 'md:h-12' : 'md:h-[520px] md:max-h-[85vh]'"
+        @keydown.escape.window="showComposeModal = false"
+    >
+        <!-- Header Bar -->
+        <div class="h-12 px-4 bg-[#f2f6fc] dark:bg-[#2d2e30] border-b border-[#e8eaed] dark:border-[#3c4043] flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2">
+                <button type="button" @click="showComposeModal = false" class="md:hidden p-1 -ml-1 rounded-full text-[#444746] dark:text-[#c4c7c5] cursor-pointer" aria-label="Tutup">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <span class="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">Pesan Baru</span>
+            </div>
+            <div class="flex items-center gap-1">
+                <button type="button" @click="composeMinimized = !composeMinimized" class="hidden md:flex h-7 w-7 rounded-full items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer" title="Minimize">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+                </button>
+                <button type="button" @click="showComposeModal = false" class="hidden md:flex h-7 w-7 rounded-full items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer" title="Tutup">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Compose Body -->
+        <div x-show="!composeMinimized" class="flex-1 min-h-0 flex flex-col">
+            <div class="px-4 py-2 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center gap-2 text-xs">
+                <span class="text-[#5f6368] dark:text-[#9aa0a6] shrink-0">Dari</span>
+                <span class="font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="mailboxInfo?.address || activeMailbox()?.address"></span>
+            </div>
+            <div class="px-4 py-2 border-b border-[#f1f3f4] dark:border-[#2d2e30] flex items-center gap-2">
+                <span class="text-xs text-[#5f6368] dark:text-[#9aa0a6] shrink-0">Kepada</span>
+                <input
+                    type="text"
+                    x-model="composeTo"
+                    placeholder="email&#64;{{ config('tempmail.domain') }} (pisahkan koma jika lebih dari satu)"
+                    class="flex-1 bg-transparent border-0 outline-none text-sm text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#9aa0a6]"
+                >
+            </div>
+            <div class="px-4 py-2 border-b border-[#f1f3f4] dark:border-[#2d2e30]">
+                <input
+                    type="text"
+                    x-model="composeSubject"
+                    placeholder="Subjek"
+                    class="w-full bg-transparent border-0 outline-none text-sm text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#9aa0a6]"
+                >
+            </div>
+            <textarea
+                x-model="composeBody"
+                placeholder="Tulis pesan Anda di sini..."
+                class="flex-1 w-full p-4 bg-transparent border-0 outline-none resize-none text-sm leading-relaxed text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#9aa0a6]"
+            ></textarea>
+
+            <div x-show="composeError" x-cloak class="px-4 py-2 bg-red-50 dark:bg-red-950/50 text-xs text-red-700 dark:text-red-300 border-t border-red-200 dark:border-red-800" x-text="composeError"></div>
+
+            <div class="px-4 py-3 border-t border-[#f1f3f4] dark:border-[#2d2e30] flex items-center justify-between shrink-0">
+                <button
+                    type="button"
+                    @click="sendComposeEmail()"
+                    :disabled="composeSending"
+                    class="px-6 h-10 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+                >
+                    <span x-show="!composeSending">Kirim</span>
+                    <span x-show="composeSending" x-cloak>Mengirim...</span>
+                </button>
+                <span class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">Internal &#64;{{ config('tempmail.domain') }} instan</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rename Email (Local Part) Modal -->
+    <div
+        x-show="showRenameModal"
         x-cloak
         x-transition.opacity
-        class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-        @click.self="showInternalComposeModal = false"
-        @keydown.escape.window="showInternalComposeModal = false"
+        class="fixed inset-0 z-[92] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        @click.self="showRenameModal = false"
+        @keydown.escape.window="showRenameModal = false"
     >
-        <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 space-y-3">
+        <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-6 space-y-4">
             <div class="flex items-center justify-between">
-                <h3 class="text-base font-semibold">Kirim ke Mailbox SAHAJA</h3>
-                <button type="button" @click="showInternalComposeModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 cursor-pointer">
+                <h3 class="text-base font-semibold">Ubah Nama Email</h3>
+                <button type="button" @click="showRenameModal = false" class="h-8 w-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-black/5 cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
 
-            <p class="text-xs text-[#5f6368] dark:text-[#9aa0a6]">Pengiriman internal khusus antar mailbox aktif <strong>@{{ config('tempmail.domain') }}</strong> (tanpa SMTP eksternal).</p>
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6] mb-1.5">Alamat Baru</label>
+                <div class="flex items-center rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] overflow-hidden focus-within:border-[#0b57d0]">
+                    <input
+                        type="text"
+                        x-model="renameLocalPart"
+                        @keydown.enter="submitRename()"
+                        placeholder="nama.baru"
+                        class="flex-1 min-w-0 h-10 px-3 bg-transparent border-0 outline-none text-sm"
+                    >
+                    <span class="px-3 text-xs font-medium text-[#5f6368] dark:text-[#9aa0a6] border-l border-[#e0e3e7] dark:border-[#3c4043] shrink-0">&#64;{{ config('tempmail.domain') }}</span>
+                </div>
+                <p class="mt-2 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">Alamat lama tetap aktif sebagai alias selama mailbox belum kedaluwarsa.</p>
+            </div>
 
-            <input type="email" x-model="internalTo" placeholder="Tujuan: xyz@{{ config('tempmail.domain') }}" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
-            <input type="text" x-model="internalSubject" placeholder="Subjek" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
-            <textarea x-model="internalBody" rows="5" placeholder="Tulis pesan..." class="w-full rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] p-3 text-sm"></textarea>
+            <div x-show="(mailboxInfo?.aliases || []).length > 0" x-cloak class="text-xs text-[#5f6368] dark:text-[#9aa0a6]">
+                <span class="font-semibold">Alias aktif:</span>
+                <span x-text="(mailboxInfo?.aliases || []).join(', ')"></span>
+            </div>
+
+            <p x-show="renameError" x-cloak class="text-xs text-red-600 dark:text-red-400" x-text="renameError"></p>
 
             <div class="flex items-center justify-end gap-2">
-                <button type="button" @click="showInternalComposeModal = false" class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#c4c7c5] cursor-pointer">Batal</button>
-                <button type="button" @click="sendInternalEmail()" :disabled="internalSending" class="px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer">
-                    <span x-show="!internalSending">Kirim</span>
-                    <span x-show="internalSending" x-cloak>Mengirim...</span>
+                <button type="button" @click="showRenameModal = false" class="px-4 py-2 rounded-full text-sm font-medium text-[#444746] dark:text-[#c4c7c5] cursor-pointer">Batal</button>
+                <button type="button" @click="submitRename()" :disabled="renameSaving" class="px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer">
+                    <span x-show="!renameSaving">Simpan</span>
+                    <span x-show="renameSaving" x-cloak>Menyimpan...</span>
                 </button>
             </div>
         </div>

@@ -19,6 +19,7 @@ class Mailbox extends Model
         'visibility',
         'pin_hash',
         'prefix_alias',
+        'aliases',
         'telegram_chat_id',
         'burn_after_read',
         'extended_count',
@@ -42,6 +43,7 @@ class Mailbox extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'aliases' => 'array',
         'burn_after_read' => 'boolean',
         'extended_count' => 'integer',
         'lookup_count' => 'integer',

@@ -9,18 +9,64 @@ use Throwable;
 
 class MailAiService
 {
+    public static function cleanTextForAi(TempEmail $email, int $maxChars = 5000): string
+    {
+        $raw = ! empty(trim((string) $email->body_text))
+            ? (string) $email->body_text
+            : (string) ($email->body_html ?? '');
+
+        $cleaned = self::stripHtmlAndCss($raw);
+        $prefix = $email->subject ? "Subjek: {$email->subject}. " : '';
+
+        return mb_substr(trim($prefix.$cleaned), 0, $maxChars);
+    }
+
+    public static function stripHtmlAndCss(string $raw): string
+    {
+        if ($raw === '') {
+            return '';
+        }
+
+        // Remove style, script, head, noscript, svg, and HTML comments
+        $text = preg_replace('/<(style|script|head|noscript|svg)\b[^>]*>.*?<\/\1>/is', ' ', $raw) ?? $raw;
+        $text = preg_replace('/<!--.*?-->/s', ' ', $text) ?? $text;
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // Remove leaked CSS rules like @media (...) { ... } or selector { prop: val; }
+        $text = preg_replace('/@media[^{]*\{(?:[^{}]*|\{[^{}]*\})*\}/i', ' ', $text) ?? $text;
+        $text = preg_replace('/[.#\[][a-zA-Z0-9_\-="\'\]\s,>+~:]+\{[^{}]*\}/', ' ', $text) ?? $text;
+
+        // Normalize whitespace
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+
+        return trim($text);
+    }
+
+    public static function sanitizeAiOutput(string $output): string
+    {
+        $clean = self::stripHtmlAndCss($output);
+
+        return mb_substr($clean, 0, 2000);
+    }
+
     public static function summarize(TempEmail $email): array
     {
         if (! empty($email->ai_summary)) {
+            $cleanCached = self::sanitizeAiOutput($email->ai_summary);
+            if ($cleanCached !== $email->ai_summary) {
+                $email->update(['ai_summary' => $cleanCached]);
+            }
+
             return [
                 'ok' => true,
-                'summary' => $email->ai_summary,
+                'summary' => $cleanCached,
                 'cached' => true,
             ];
         }
 
-        $plain = trim(($email->subject ? "Subject: {$email->subject}\n\n" : '').($email->body_text ?: strip_tags((string) ($email->body_html ?? ''))));
-        $truncated = mb_substr(preg_replace('/\s+/', ' ', $plain) ?? '', 0, 8000);
+        $truncated = self::cleanTextForAi($email, 5000);
+        $systemPrompt = 'Ringkas email berikut dalam 1–3 kalimat bahasa Indonesia yang jelas dan rapi. Jangan pernah mengeluarkan HTML, CSS, atau kode styling. Jika ada kode OTP/verifikasi, sebutkan kodenya.';
 
         $url = (string) config('tempmail.suite.ai.url', '');
         $apiKey = (string) config('tempmail.suite.ai.api_key', '');
@@ -33,9 +79,9 @@ class MailAiService
                         'Accept' => 'application/json',
                     ])
                     ->post($url, [
-                        'prompt' => "Ringkas email berikut dalam bahasa Indonesia secara singkat (maks 3 poin):\n\n{$truncated}",
+                        'prompt' => "{$systemPrompt}\n\n{$truncated}",
                         'messages' => [
-                            ['role' => 'system', 'content' => 'Ringkas email secara singkat, jelas, dan aman dalam bahasa Indonesia.'],
+                            ['role' => 'system', 'content' => $systemPrompt],
                             ['role' => 'user', 'content' => $truncated],
                         ],
                     ]);
@@ -56,12 +102,12 @@ class MailAiService
                         ?? data_get($json, 'choices.0.message.content');
 
                     if (is_string($summary) && trim($summary) !== '') {
-                        $summary = trim(mb_substr($summary, 0, 2000));
-                        $email->update(['ai_summary' => $summary]);
+                        $cleanSummary = self::sanitizeAiOutput($summary);
+                        $email->update(['ai_summary' => $cleanSummary]);
 
                         return [
                             'ok' => true,
-                            'summary' => $summary,
+                            'summary' => $cleanSummary,
                             'cached' => false,
                         ];
                     }
@@ -81,11 +127,12 @@ class MailAiService
             }
         }
 
-        // Local lightweight fallback when AI provider is not yet configured
+        // Local clean fallback when AI provider is not configured
         $fallbackSummary = Str::limit($truncated, 260);
         if ($email->otp_code) {
             $fallbackSummary = "Kode OTP terdeteksi: {$email->otp_code}. ".$fallbackSummary;
         }
+        $fallbackSummary = self::sanitizeAiOutput($fallbackSummary);
 
         return [
             'ok' => true,
@@ -100,11 +147,11 @@ class MailAiService
         $score = 0;
         $reasons = [];
 
-        $subject = (string) ($email->subject ?? '');
         $senderEmail = Str::lower((string) ($email->sender_email ?? ''));
-        $bodyText = (string) ($email->body_text ?? '');
         $bodyHtml = (string) ($email->body_html ?? '');
-        $combined = Str::lower($subject.' '.$bodyText.' '.strip_tags($bodyHtml));
+        $bodyText = (string) ($email->body_text ?? '');
+        $cleanText = self::cleanTextForAi($email, 4000);
+        $combined = Str::lower($cleanText);
 
         if (preg_match('/\b(urgent|segera|suspended|ditangguhkan|blokir|blocked|verify your account|verifikasi akun|expired immediately|act now|winner|hadiah)\b/i', $combined)) {
             $score += 25;
@@ -116,9 +163,17 @@ class MailAiService
             $reasons[] = 'Meminta informasi sensitif atau kredensial.';
         }
 
-        if (preg_match('/https?:\/\/\d{1,3}(?:\.\d{1,3}){3}/i', $bodyHtml.' '.$bodyText)) {
-            $score += 30;
-            $reasons[] = 'Mengandung tautan langsung ke alamat IP.';
+        $extractedUrls = [];
+        if (preg_match_all('/https?:\/\/[^\s"\'<>]+/i', $bodyHtml.' '.$bodyText, $urlMatches)) {
+            $extractedUrls = array_slice(array_unique($urlMatches[0]), 0, 15);
+        }
+
+        foreach ($extractedUrls as $u) {
+            if (preg_match('/^https?:\/\/\d{1,3}(?:\.\d{1,3}){3}/i', $u)) {
+                $score += 30;
+                $reasons[] = 'Mengandung tautan langsung ke alamat IP.';
+                break;
+            }
         }
 
         if ($bodyHtml !== '' && preg_match_all('/<a[^>]+href=["\'](https?:\/\/[^"\']+)["\'][^>]*>(.*?)<\/a>/is', $bodyHtml, $matches, PREG_SET_ORDER)) {
@@ -155,17 +210,18 @@ class MailAiService
         $apiKey = (string) config('tempmail.suite.ai.api_key', '');
         if ($url !== '' && $apiKey !== '' && ! $email->is_admin_message) {
             try {
+                $urlSummary = ! empty($extractedUrls) ? ' URLs: '.implode(', ', array_slice($extractedUrls, 0, 5)) : '';
                 $resp = Http::timeout(6)
                     ->withHeaders(['Authorization' => "Bearer {$apiKey}", 'Accept' => 'application/json'])
                     ->post($url, [
-                        'prompt' => 'Nilai risiko phishing email ini (0-100) dan alasan 1 kalimat: '.mb_substr($combined, 0, 3000),
+                        'prompt' => 'Nilai risiko phishing email ini (0-100) dalam 1 kalimat bahasa Indonesia tanpa HTML/CSS: '.mb_substr($cleanText.$urlSummary, 0, 3000),
                     ]);
                 if ($resp->status() === 429) {
                     $aiNote = 'Analisis AI dilewati sementara (rate limit), menggunakan hasil heuristik.';
                 } elseif ($resp->successful()) {
                     $aiText = $resp->json('reply') ?? $resp->json('content') ?? data_get($resp->json(), 'choices.0.message.content');
                     if (is_string($aiText) && trim($aiText) !== '') {
-                        $aiNote = trim(mb_substr($aiText, 0, 400));
+                        $aiNote = self::sanitizeAiOutput(mb_substr($aiText, 0, 400));
                     }
                 }
             } catch (Throwable) {
@@ -186,4 +242,3 @@ class MailAiService
         ];
     }
 }
-

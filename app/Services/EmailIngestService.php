@@ -31,9 +31,7 @@ class EmailIngestService
             return null;
         }
 
-        $mailbox = Mailbox::active()
-            ->where('local_part', $localPart)
-            ->first();
+        $mailbox = MailboxService::findActiveByLocalPartOrAlias($localPart);
 
         if (! $mailbox) {
             return null;

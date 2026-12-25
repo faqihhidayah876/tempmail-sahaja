@@ -1,19 +1,53 @@
 import Chart from 'chart.js/auto';
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Dark mode toggle
     const html = document.documentElement;
-    if (localStorage.getItem('sahaja_dark') === '1') {
+    const DARK_KEY = 'sahaja_admin_dark';
+
+    const syncThemeIcons = (isDark) => {
+        const sun = document.getElementById('adminIconSun');
+        const moon = document.getElementById('adminIconMoon');
+        if (sun && moon) {
+            sun.classList.toggle('hidden', !isDark);
+            moon.classList.toggle('hidden', isDark);
+        }
+    };
+
+    const initialDark = localStorage.getItem(DARK_KEY) === '1';
+    if (initialDark) {
         html.classList.add('dark');
     }
+    syncThemeIcons(initialDark);
 
     const darkBtn = document.getElementById('adminDarkToggle');
     if (darkBtn) {
         darkBtn.addEventListener('click', () => {
             const isDark = html.classList.toggle('dark');
-            localStorage.setItem('sahaja_dark', isDark ? '1' : '0');
+            localStorage.setItem(DARK_KEY, isDark ? '1' : '0');
+            syncThemeIcons(isDark);
         });
     }
+
+    // Mobile sidebar drawer
+    const drawer = document.getElementById('adminSidebar');
+    const backdrop = document.getElementById('adminSidebarBackdrop');
+    const openBtn = document.getElementById('adminSidebarOpen');
+    const closeBtn = document.getElementById('adminSidebarClose');
+
+    const openDrawer = () => {
+        if (!drawer || !backdrop) return;
+        drawer.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+    };
+    const closeDrawer = () => {
+        if (!drawer || !backdrop) return;
+        drawer.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+    };
+
+    if (openBtn) openBtn.addEventListener('click', openDrawer);
+    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+    if (backdrop) backdrop.addEventListener('click', closeDrawer);
 
     // Compose target selector visibility
     const targetRadios = document.querySelectorAll('input[name="target_type"]');
@@ -57,8 +91,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.target === confirmModal) closeAdminConfirm();
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !confirmModal.classList.contains('hidden')) {
-                closeAdminConfirm();
+            if (e.key === 'Escape') {
+                if (!confirmModal.classList.contains('hidden')) closeAdminConfirm();
+                closeDrawer();
             }
         });
         confirmOk.addEventListener('click', () => {
@@ -70,12 +105,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Dashboard Chart.js
+    // Dashboard Chart.js (Gmail/SAHAJA palette)
     const canvas = document.getElementById('emailsChart');
     if (!canvas) return;
 
     const labels = JSON.parse(canvas.dataset.labels || '[]');
     const values = JSON.parse(canvas.dataset.values || '[]');
+    const isDark = html.classList.contains('dark');
+    const lineColor = isDark ? '#a8c7fa' : '#0b57d0';
+    const fillColor = isDark ? 'rgba(168, 199, 250, 0.14)' : 'rgba(11, 87, 208, 0.10)';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)';
+    const tickColor = isDark ? '#9aa0a6' : '#5f6368';
 
     new Chart(canvas, {
         type: 'line',
@@ -83,28 +123,35 @@ document.addEventListener('DOMContentLoaded', () => {
             labels,
             datasets: [
                 {
-                    label: 'Emails per day',
+                    label: 'Emails / hari',
                     data: values,
-                    borderColor: 'rgb(59, 130, 246)',
-                    backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                    tension: 0.3,
+                    borderColor: lineColor,
+                    backgroundColor: fillColor,
+                    borderWidth: 2,
+                    tension: 0.35,
                     fill: true,
                     pointRadius: 3,
+                    pointHoverRadius: 5,
                 },
             ],
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+            },
             scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: tickColor, font: { size: 11 } },
+                },
                 y: {
                     beginAtZero: true,
-                    ticks: {
-                        precision: 0,
-                    },
+                    grid: { color: gridColor },
+                    ticks: { precision: 0, color: tickColor, font: { size: 11 } },
                 },
             },
         },
     });
 });
-

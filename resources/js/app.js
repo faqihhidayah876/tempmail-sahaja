@@ -12,7 +12,10 @@ window.mailApp = () => ({
     showLookupModal: false,
     showSettingsModal: false,
     showShareModal: false,
-    showInternalComposeModal: false,
+    showComposeModal: false,
+    composeMinimized: false,
+    showRenameModal: false,
+    showMobileFabMenu: false,
     showSwitcher: false,
     showMobileSidebar: false,
 
@@ -42,11 +45,17 @@ window.mailApp = () => ({
     shareExpiresAt: '',
     shareLoading: false,
 
-    // Internal compose
-    internalTo: '',
-    internalSubject: '',
-    internalBody: '',
-    internalSending: false,
+    // Compose (Internal + External)
+    composeTo: '',
+    composeSubject: '',
+    composeBody: '',
+    composeSending: false,
+    composeError: '',
+
+    // Rename local_part
+    renameLocalPart: '',
+    renameSaving: false,
+    renameError: '',
 
     // Inbox & Reading state
     loading: false,
@@ -805,7 +814,7 @@ window.mailApp = () => ({
         this.shareLoading = true;
         try {
             const res = await this.apiFetch('/api/mailbox/share', { method: 'POST' });
-            this.shareUrl = res.share_url;
+            this.shareUrl = res.share_url || (window.location.origin + '/s/' + res.share_token);
             this.shareExpiresAt = res.share_expires_at;
             this.$nextTick(() => {
                 const canvas = document.getElementById('shareQrCanvas');
@@ -817,6 +826,95 @@ window.mailApp = () => ({
             this.showToast('Gagal membuat link share', 'error');
         } finally {
             this.shareLoading = false;
+        }
+    },
+
+    openRenameModal() {
+        this.renameLocalPart = this.mailboxInfo?.local_part || (this.activeMailbox()?.address || '').split('@')[0] || '';
+        this.renameError = '';
+        this.showRenameModal = true;
+    },
+
+    async submitRename() {
+        const candidate = this.renameLocalPart.trim().toLowerCase();
+        if (!candidate) {
+            this.renameError = 'Masukkan nama email baru.';
+            return;
+        }
+        this.renameSaving = true;
+        this.renameError = '';
+        try {
+            const res = await this.apiFetch('/api/mailbox/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ local_part: candidate }),
+            });
+            const idx = this.mailboxes.findIndex((m) => m.token === this.activeToken);
+            if (idx >= 0) {
+                this.mailboxes[idx].address = res.address;
+                this.saveMailboxes();
+            }
+            await this.loadMailboxInfo({ silent: true });
+            this.showRenameModal = false;
+            this.showToast('Alamat email diperbarui: ' + res.address);
+        } catch (e) {
+            this.renameError = e?.message || 'Gagal mengubah nama email.';
+        } finally {
+            this.renameSaving = false;
+        }
+    },
+
+    openCompose(prefillTo = '') {
+        if (!this.activeToken) {
+            this.showGenerateModal = true;
+            return;
+        }
+        if (prefillTo) this.composeTo = prefillTo;
+        this.composeError = '';
+        this.composeMinimized = false;
+        this.showComposeModal = true;
+        this.showMobileSidebar = false;
+        this.showMobileFabMenu = false;
+    },
+
+    async sendComposeEmail() {
+        if (!this.composeTo.trim() || !this.composeSubject.trim() || !this.composeBody.trim()) {
+            this.composeError = 'Lengkapi penerima, subjek, dan isi pesan.';
+            return;
+        }
+        this.composeSending = true;
+        this.composeError = '';
+        try {
+            const res = await this.apiFetch('/api/mailbox/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    to: this.composeTo.trim(),
+                    subject: this.composeSubject.trim(),
+                    body: this.composeBody.trim(),
+                }),
+            });
+
+            if (res.success) {
+                this.showComposeModal = false;
+                this.composeTo = '';
+                this.composeSubject = '';
+                this.composeBody = '';
+                this.showToast(res.message || 'Email terkirim');
+                await this.loadMailboxInfo({ silent: true });
+                if (this.currentFolder === 'sent' || this.currentFolder === 'inbox') {
+                    await this.loadInbox({ silent: true });
+                }
+            } else {
+                this.composeError = res.message || 'Pengiriman email gagal.';
+                this.showToast(this.composeError, 'error');
+                await this.loadMailboxInfo({ silent: true });
+            }
+        } catch (e) {
+            this.composeError = e?.message || 'Gagal mengirim email.';
+            this.showToast(this.composeError, 'error');
+        } finally {
+            this.composeSending = false;
         }
     },
 
@@ -1089,6 +1187,7 @@ window.mailApp = () => ({
     folderTitle() {
         const map = {
             inbox: 'Kotak Masuk',
+            sent: 'Terkirim',
             otp: 'OTP',
             promo: 'Promo',
             important: 'Penting',

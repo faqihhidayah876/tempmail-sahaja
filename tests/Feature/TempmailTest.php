@@ -587,4 +587,200 @@ class TempmailTest extends TestCase
             ->assertOk()
             ->assertJsonPath('result.handled', true);
     }
+
+    // ==================== v3.0 Feature Tests ====================
+
+    public function test_rename_mailbox_keeps_old_alias_and_rejects_reserved_or_duplicate(): void
+    {
+        $boxA = MailboxService::generate('1d');
+        $boxB = MailboxService::generate('1d');
+        $oldLocal = $boxA->local_part;
+        $oldAddress = $boxA->address;
+
+        $headers = ['X-Mailbox-Token' => $boxA->token];
+
+        // Reserved rejected -> 422
+        $this->withHeaders($headers)
+            ->postJson('/api/mailbox/rename', ['local_part' => 'admin'])
+            ->assertStatus(422);
+
+        // Duplicate rejected -> 422
+        $this->withHeaders($headers)
+            ->postJson('/api/mailbox/rename', ['local_part' => $boxB->local_part])
+            ->assertStatus(422);
+
+        // Valid rename
+        $this->withHeaders($headers)
+            ->postJson('/api/mailbox/rename', ['local_part' => 'my.custom-name'])
+            ->assertOk()
+            ->assertJsonPath('local_part', 'my.custom-name')
+            ->assertJsonPath('address', 'my.custom-name@sahaja-ai.my.id')
+            ->assertJsonPath('aliases.0', $oldLocal);
+
+        // Inbound webhook to OLD address still lands in boxA
+        $this->withHeader('X-Webhook-Secret', 'test-secret-1234567890123456789012')
+            ->postJson('/api/webhook/mail', [
+                'to' => $oldAddress,
+                'from_email' => 'old@example.com',
+                'subject' => 'Via old alias',
+                'body_text' => 'Still works',
+                'size_kb' => 1,
+            ])
+            ->assertNoContent();
+
+        // Inbound webhook to NEW address also lands in boxA
+        $this->withHeader('X-Webhook-Secret', 'test-secret-1234567890123456789012')
+            ->postJson('/api/webhook/mail', [
+                'to' => 'my.custom-name@sahaja-ai.my.id',
+                'from_email' => 'new@example.com',
+                'subject' => 'Via new address',
+                'body_text' => 'Works too',
+                'size_kb' => 1,
+            ])
+            ->assertNoContent();
+
+        $this->assertEquals(2, $boxA->emails()->count());
+    }
+
+    public function test_compose_send_internal_creates_inbox_and_sent_copy(): void
+    {
+        $boxA = MailboxService::generate('1d');
+        $boxB = MailboxService::generate('1d');
+
+        $this->withHeader('X-Mailbox-Token', $boxA->token)
+            ->postJson('/api/mailbox/send', [
+                'to' => $boxB->address,
+                'subject' => 'Halo dari A',
+                'body' => 'Pesan internal v3',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'sent_internal');
+
+        // Receiver inbox has email with is_sent=false
+        $this->assertDatabaseHas('temp_emails', [
+            'mailbox_id' => $boxB->id,
+            'subject' => 'Halo dari A',
+            'is_sent' => false,
+            'delivery_status' => 'sent_internal',
+        ]);
+
+        // Sender sent folder has copy with is_sent=true
+        $this->withHeader('X-Mailbox-Token', $boxA->token)
+            ->getJson('/api/mailbox/inbox?folder=sent')
+            ->assertOk()
+            ->assertJsonCount(1, 'emails')
+            ->assertJsonPath('emails.0.is_sent', true);
+    }
+
+    public function test_compose_send_external_handles_unconfigured_and_mocked_worker(): void
+    {
+        $box = MailboxService::generate('1d');
+        $headers = ['X-Mailbox-Token' => $box->token];
+
+        // Without worker config -> graceful failed status, no crash
+        config(['tempmail.outbound.worker_send_url' => null, 'tempmail.outbound.worker_secret' => null]);
+
+        $this->withHeaders($headers)
+            ->postJson('/api/mailbox/send', [
+                'to' => 'outside@gmail.com',
+                'subject' => 'External Test',
+                'body' => 'Hello outside',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status', 'failed');
+
+        // With mocked worker returning ok -> sent_external
+        config([
+            'tempmail.outbound.worker_send_url' => 'https://worker.example.test/send',
+            'tempmail.outbound.worker_secret' => 'out-secret-123',
+        ]);
+        Http::fake([
+            'https://worker.example.test/send' => Http::response(['ok' => true], 200),
+        ]);
+
+        $this->withHeaders($headers)
+            ->postJson('/api/mailbox/send', [
+                'to' => 'outside@gmail.com',
+                'subject' => 'External OK',
+                'body' => 'Delivered via worker',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('status', 'sent_external');
+    }
+
+    public function test_share_link_uses_configured_production_public_base_url(): void
+    {
+        config(['tempmail.public_base_url' => 'https://tempmail.sahaja-ai.my.id']);
+        $box = MailboxService::generate('1d');
+
+        $resp = $this->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/share')
+            ->assertOk();
+
+        $this->assertStringStartsWith('https://tempmail.sahaja-ai.my.id/s/', $resp->json('share_url'));
+        $this->assertStringNotContainsString('localhost', $resp->json('share_url'));
+    }
+
+    public function test_ai_summarize_strips_style_and_html_before_and_after(): void
+    {
+        config([
+            'tempmail.suite.ai.url' => 'https://ai.example.test/chat',
+            'tempmail.suite.ai.api_key' => 'fake-key',
+        ]);
+
+        Http::fake(function ($request) {
+            // Ensure prompt sent to AI does not contain <style> or @media
+            $prompt = (string) ($request['prompt'] ?? '');
+            $this->assertStringNotContainsString('<style>', $prompt);
+            $this->assertStringNotContainsString('@media', $prompt);
+
+            return Http::response([
+                'summary' => '<p>Ini ringkasan bersih dengan kode OTP 554433.</p><style>.x{color:red}</style>',
+            ], 200);
+        });
+
+        $box = MailboxService::generate('1d');
+        $email = TempEmail::create([
+            'mailbox_id' => $box->id,
+            'sender_email' => 'noreply@meta.com',
+            'recipient_email' => $box->address,
+            'subject' => 'Kode Konfirmasi Meta',
+            'body_html' => '<html><head><style>@media all and (max-width:480px){.foo{display:none}}</style></head><body><p>Kode OTP Anda adalah <b>554433</b>.</p></body></html>',
+            'body_text' => null,
+            'otp_code' => '554433',
+            'size_kb' => 2,
+            'received_at' => now(),
+        ]);
+
+        $resp = $this->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/email/'.$email->id.'/ai/summarize')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $summary = (string) $resp->json('summary');
+        $this->assertStringContainsString('554433', $summary);
+        $this->assertStringNotContainsString('<p>', $summary);
+        $this->assertStringNotContainsString('<style>', $summary);
+    }
+
+    public function test_admin_overhauled_pages_render_with_new_ui_structure(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin2@sahaja-ai.my.id',
+            'password' => bcrypt('secret123'),
+            'is_admin' => true,
+        ]);
+
+        $this->actingAs($admin)->get('/admin')
+            ->assertOk()
+            ->assertSee('aria-label="Ganti tema"', false)
+            ->assertSee('adminSidebar', false);
+
+        $this->actingAs($admin)->get('/admin/mailboxes')->assertOk();
+        $this->actingAs($admin)->get('/admin/lookup-logs')->assertOk();
+        $this->actingAs($admin)->get('/admin/compose')->assertOk();
+    }
 }

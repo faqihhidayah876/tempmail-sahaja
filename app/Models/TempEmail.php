@@ -29,6 +29,9 @@ class TempEmail extends Model
         'ai_summary',
         'is_admin_message',
         'is_internal',
+        'is_sent',
+        'delivery_status',
+        'delivery_error',
         'is_read',
         'is_starred',
         'is_deleted',
@@ -45,6 +48,7 @@ class TempEmail extends Model
         'attachments_meta' => 'array',
         'is_admin_message' => 'boolean',
         'is_internal' => 'boolean',
+        'is_sent' => 'boolean',
         'is_read' => 'boolean',
         'is_starred' => 'boolean',
         'is_deleted' => 'boolean',
@@ -59,7 +63,12 @@ class TempEmail extends Model
 
     public function scopeInbox(Builder $query): Builder
     {
-        return $query->where('is_deleted', false);
+        return $query->where('is_deleted', false)->where('is_sent', false);
+    }
+
+    public function scopeSent(Builder $query): Builder
+    {
+        return $query->where('is_deleted', false)->where('is_sent', true);
     }
 
     public function scopeStarred(Builder $query): Builder
@@ -80,8 +89,11 @@ class TempEmail extends Model
 
         return [
             'id' => $this->id,
-            'sender_name' => $this->sender_name ?: $this->sender_email ?: 'Unknown',
+            'sender_name' => $this->is_sent
+                ? ('Kepada: '.($this->recipient_email ?: 'Unknown'))
+                : ($this->sender_name ?: $this->sender_email ?: 'Unknown'),
             'sender_email' => $this->sender_email,
+            'recipient_email' => $this->recipient_email,
             'subject' => $this->subject ?: '(no subject)',
             'preview' => Str::limit($cleanPreview, 110),
             'received_at' => $this->received_at?->toIso8601String(),
@@ -89,6 +101,9 @@ class TempEmail extends Model
             'is_starred' => $this->is_starred,
             'is_admin_message' => $this->is_admin_message,
             'is_internal' => $this->is_internal,
+            'is_sent' => $this->is_sent,
+            'delivery_status' => $this->delivery_status ?: 'received',
+            'delivery_error' => $this->delivery_error,
             'has_html' => ! empty($this->body_html),
             'otp_code' => $this->otp_code,
             'label' => $this->label ?: 'inbox',

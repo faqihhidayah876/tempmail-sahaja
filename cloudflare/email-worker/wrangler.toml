@@ -5,6 +5,10 @@ compatibility_date = "2026-01-01"
 [vars]
 WEBHOOK_URL = "https://tempmail.sahaja-ai.my.id/api/webhook/mail"
 
-# Set secret via: wrangler secret put WEBHOOK_SECRET
-# Jangan hardcode secret di wrangler.toml
+# Opsional: aktifkan binding outbound Cloudflare Email Routing
+# [[send_email]]
+# name = "SEND_EMAIL"
 
+# Set secrets via CLI (jangan hardcode di wrangler.toml):
+# wrangler secret put WEBHOOK_SECRET
+# wrangler secret put OUTBOUND_SECRET

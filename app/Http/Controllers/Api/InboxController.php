@@ -18,7 +18,7 @@ use Throwable;
 
 class InboxController extends Controller
 {
-    public const VALID_FOLDERS = ['inbox', 'starred', 'trash', 'otp', 'promo', 'important', 'social'];
+    public const VALID_FOLDERS = ['inbox', 'sent', 'starred', 'trash', 'otp', 'promo', 'important', 'social'];
 
     public function list(Request $request): JsonResponse
     {
@@ -34,6 +34,8 @@ class InboxController extends Controller
 
         if ($folder === 'inbox') {
             $query->inbox();
+        } elseif ($folder === 'sent') {
+            $query->sent();
         } elseif ($folder === 'starred') {
             $query->starred();
         } elseif ($folder === 'trash') {
@@ -147,6 +149,7 @@ class InboxController extends Controller
             'id' => $email->id,
             'sender_name' => $email->sender_name ?: $email->sender_email ?: 'Unknown',
             'sender_email' => $email->sender_email,
+            'recipient_email' => $email->recipient_email,
             'subject' => $email->subject ?: '(no subject)',
             'body_html' => $email->body_html,
             'body_text' => $email->body_text,
@@ -155,6 +158,9 @@ class InboxController extends Controller
             'is_starred' => $email->is_starred,
             'is_admin_message' => $email->is_admin_message,
             'is_internal' => $email->is_internal,
+            'is_sent' => $email->is_sent,
+            'delivery_status' => $email->delivery_status ?: 'received',
+            'delivery_error' => $email->delivery_error,
             'is_deleted' => $email->is_deleted,
             'otp_code' => $email->otp_code,
             'label' => $email->label ?: 'inbox',

@@ -47,6 +47,7 @@ class MailboxService
             'visibility' => $visibility,
             'pin_hash' => $pinHash,
             'prefix_alias' => $prefix !== '' ? $prefix : null,
+            'aliases' => [],
             'telegram_chat_id' => ! empty($options['telegram_chat_id']) ? (string) $options['telegram_chat_id'] : null,
             'burn_after_read' => (bool) ($options['burn_after_read'] ?? false),
             'extended_count' => 0,
@@ -120,6 +121,95 @@ class MailboxService
         ]);
 
         return $mailbox->fresh();
+    }
+
+    public static function rename(Mailbox $mailbox, string $newLocalPart): Mailbox
+    {
+        $candidate = Str::lower(trim($newLocalPart));
+
+        if (! preg_match('/^[a-z0-9][a-z0-9._-]{2,31}$/', $candidate)) {
+            throw new InvalidArgumentException('Nama email harus 3–32 karakter (huruf kecil, angka, titik, garis bawah, atau strip) dan diawali huruf/angka.');
+        }
+
+        $reserved = array_map('strtolower', (array) config('tempmail.reserved_local_parts', []));
+        if (in_array($candidate, $reserved, true)) {
+            throw new InvalidArgumentException("Nama '{$candidate}' termasuk daftar terlarang (reserved).");
+        }
+
+        if ($candidate === $mailbox->local_part) {
+            throw new InvalidArgumentException('Nama email baru sama dengan nama saat ini.');
+        }
+
+        $domain = (string) config('tempmail.domain', 'sahaja-ai.my.id');
+        $newAddress = $candidate.'@'.$domain;
+
+        $existsDirect = Mailbox::where('id', '!=', $mailbox->id)
+            ->where(function ($q) use ($candidate, $newAddress) {
+                $q->where('local_part', $candidate)->orWhere('address', $newAddress);
+            })
+            ->exists();
+
+        if ($existsDirect) {
+            throw new InvalidArgumentException('Nama email tersebut sudah digunakan.');
+        }
+
+        $existsInAliases = Mailbox::active()
+            ->where('id', '!=', $mailbox->id)
+            ->where('aliases', 'like', '%"'.$candidate.'"%')
+            ->exists();
+
+        if ($existsInAliases) {
+            throw new InvalidArgumentException('Nama email tersebut sedang aktif sebagai alias mailbox lain.');
+        }
+
+        $aliases = is_array($mailbox->aliases) ? $mailbox->aliases : [];
+        if (! in_array($mailbox->local_part, $aliases, true)) {
+            $aliases[] = $mailbox->local_part;
+        }
+        // Remove new local_part from aliases if user renames back to a previous alias
+        $aliases = array_values(array_filter($aliases, fn ($a) => $a !== $candidate));
+
+        $mailbox->update([
+            'local_part' => $candidate,
+            'address' => $newAddress,
+            'aliases' => $aliases,
+        ]);
+
+        return $mailbox->fresh();
+    }
+
+    public static function findActiveByLocalPartOrAlias(string $localPart): ?Mailbox
+    {
+        $lp = Str::lower(trim($localPart));
+        if ($lp === '') {
+            return null;
+        }
+
+        $direct = Mailbox::active()->where('local_part', $lp)->first();
+        if ($direct) {
+            return $direct;
+        }
+
+        $candidates = Mailbox::active()
+            ->whereNotNull('aliases')
+            ->where('aliases', 'like', '%"'.$lp.'"%')
+            ->get();
+
+        foreach ($candidates as $m) {
+            $aliases = is_array($m->aliases) ? $m->aliases : [];
+            if (in_array($lp, $aliases, true)) {
+                return $m;
+            }
+        }
+
+        return null;
+    }
+
+    public static function buildShareUrl(string $shareToken): string
+    {
+        $base = (string) (config('tempmail.public_base_url') ?: config('app.url') ?: url('/'));
+
+        return rtrim($base, '/').'/s/'.$shareToken;
     }
 
     public static function findByToken(string $token): ?Mailbox

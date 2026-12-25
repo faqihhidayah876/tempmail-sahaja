@@ -13,7 +13,106 @@ function arrayBufferToBase64(bytes) {
   return btoa(binary);
 }
 
+function buildRawMime({ from, to, subject, text, html }) {
+  const date = new Date().toUTCString();
+  const boundary = '----=_SAHAJA_' + Date.now().toString(36);
+  const safeSubject = (subject || '(no subject)').replace(/[\r\n]+/g, ' ');
+
+  if (html) {
+    return [
+      `From: ${from}`,
+      `To: ${to}`,
+      `Subject: ${safeSubject}`,
+      `Date: ${date}`,
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="utf-8"',
+      '',
+      text || '',
+      `--${boundary}`,
+      'Content-Type: text/html; charset="utf-8"',
+      '',
+      html,
+      `--${boundary}--`,
+    ].join('\r\n');
+  }
+
+  return [
+    `From: ${from}`,
+    `To: ${to}`,
+    `Subject: ${safeSubject}`,
+    `Date: ${date}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="utf-8"',
+    '',
+    text || '',
+  ].join('\r\n');
+}
+
 export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (request.method === 'POST' && url.pathname === '/send') {
+      const expected = env.OUTBOUND_SECRET || '';
+      const provided = request.headers.get('X-Outbound-Secret') || '';
+
+      if (!expected || !provided || provided !== expected) {
+        return new Response(JSON.stringify({ ok: false, error: 'forbidden' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (!env.SEND_EMAIL) {
+        return new Response(JSON.stringify({ ok: false, error: 'outbound_binding_not_configured' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      try {
+        const body = await request.json();
+        const { from, to, subject, text, html } = body || {};
+
+        if (!from || !to) {
+          return new Response(JSON.stringify({ ok: false, error: 'missing_from_or_to' }), {
+            status: 422,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        // Cloudflare EmailMessage binding support
+        const rawMime = buildRawMime({ from, to, subject, text, html });
+        if (typeof env.SEND_EMAIL.send === 'function') {
+          try {
+            const { EmailMessage } = await import('cloudflare:email');
+            await env.SEND_EMAIL.send(new EmailMessage(from, to, rawMime));
+          } catch {
+            await env.SEND_EMAIL.send({ from, to, subject, text, html });
+          }
+        }
+
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({ ok: false, error: err?.message || 'send_failed' }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    return new Response(JSON.stringify({ ok: true, service: 'sahaja-mail-worker' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  },
+
   async email(message, env, ctx) {
     try {
       // Reject if too large (>5MB)

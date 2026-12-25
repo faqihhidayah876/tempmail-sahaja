@@ -21,7 +21,9 @@ Route::middleware(['throttle:60,1', 'mailbox.token'])->group(function () {
     Route::post('/mailbox/settings', [MailboxController::class, 'updateSettings']);
     Route::post('/mailbox/extend', [MailboxController::class, 'extend']);
     Route::post('/mailbox/rotate', [MailboxController::class, 'rotate']);
+    Route::post('/mailbox/rename', [MailboxController::class, 'rename'])->middleware('throttle:10,1');
     Route::post('/mailbox/share', [MailboxController::class, 'share']);
+    Route::post('/mailbox/send', [MailboxController::class, 'send'])->middleware('throttle:10,1');
     Route::post('/mailbox/send-internal', [MailboxController::class, 'sendInternal']);
 
     Route::get('/mailbox/inbox', [InboxController::class, 'list']);

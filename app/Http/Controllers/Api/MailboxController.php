@@ -8,6 +8,7 @@ use App\Models\Mailbox;
 use App\Models\TempEmail;
 use App\Services\EmailIngestService;
 use App\Services\MailboxService;
+use App\Services\MailOutboundService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -47,23 +48,25 @@ class MailboxController extends Controller
         /** @var Mailbox $mailbox */
         $mailbox = $request->attributes->get('mailbox');
 
-        $unread = $mailbox->emails()->where('is_deleted', false)->where('is_read', false)->count();
+        $unread = $mailbox->emails()->where('is_deleted', false)->where('is_sent', false)->where('is_read', false)->count();
         $starred = $mailbox->emails()->where('is_deleted', false)->where('is_starred', true)->count();
+        $sent = $mailbox->emails()->where('is_deleted', false)->where('is_sent', true)->count();
         $trash = $mailbox->emails()->where('is_deleted', true)->count();
-        $total = $mailbox->emails()->where('is_deleted', false)->count();
-        $otp = $mailbox->emails()->where('is_deleted', false)->where('label', 'otp')->count();
-        $promo = $mailbox->emails()->where('is_deleted', false)->where('label', 'promo')->count();
-        $important = $mailbox->emails()->where('is_deleted', false)->where('label', 'important')->count();
-        $social = $mailbox->emails()->where('is_deleted', false)->where('label', 'social')->count();
+        $total = $mailbox->emails()->where('is_deleted', false)->where('is_sent', false)->count();
+        $otp = $mailbox->emails()->where('is_deleted', false)->where('is_sent', false)->where('label', 'otp')->count();
+        $promo = $mailbox->emails()->where('is_deleted', false)->where('is_sent', false)->where('label', 'promo')->count();
+        $important = $mailbox->emails()->where('is_deleted', false)->where('is_sent', false)->where('label', 'important')->count();
+        $social = $mailbox->emails()->where('is_deleted', false)->where('is_sent', false)->where('label', 'social')->count();
 
         $shareUrl = null;
         if ($mailbox->share_token && ($mailbox->share_expires_at === null || $mailbox->share_expires_at->isFuture())) {
-            $shareUrl = rtrim((string) config('tempmail.public_base_url', url('/')), '/').'/s/'.$mailbox->share_token;
+            $shareUrl = MailboxService::buildShareUrl($mailbox->share_token);
         }
 
         return response()->json([
             'address' => $mailbox->address,
             'local_part' => $mailbox->local_part,
+            'aliases' => is_array($mailbox->aliases) ? $mailbox->aliases : [],
             'lifespan' => $mailbox->lifespan,
             'visibility' => $mailbox->visibility,
             'has_pin' => $mailbox->hasPin(),
@@ -75,6 +78,7 @@ class MailboxController extends Controller
             'counts' => [
                 'unread' => $unread,
                 'starred' => $starred,
+                'sent' => $sent,
                 'trash' => $trash,
                 'total' => $total,
                 'otp' => $otp,
@@ -96,11 +100,7 @@ class MailboxController extends Controller
         $normalized = Str::lower(trim($validated['address']));
         $localPart = str_contains($normalized, '@') ? explode('@', $normalized, 2)[0] : $normalized;
 
-        $mailbox = Mailbox::active()
-            ->where(function ($q) use ($normalized, $localPart) {
-                $q->where('address', $normalized)->orWhere('local_part', $localPart);
-            })
-            ->first();
+        $mailbox = MailboxService::findActiveByLocalPartOrAlias($localPart);
 
         LookupLog::create([
             'ip' => (string) ($request->ip() ?? '0.0.0.0'),
@@ -141,11 +141,7 @@ class MailboxController extends Controller
         $normalized = Str::lower(trim($validated['address']));
         $localPart = str_contains($normalized, '@') ? explode('@', $normalized, 2)[0] : $normalized;
 
-        $mailbox = Mailbox::active()
-            ->where(function ($q) use ($normalized, $localPart) {
-                $q->where('address', $normalized)->orWhere('local_part', $localPart);
-            })
-            ->first();
+        $mailbox = MailboxService::findActiveByLocalPartOrAlias($localPart);
 
         if (! $mailbox) {
             return response()->json([
@@ -258,13 +254,79 @@ class MailboxController extends Controller
             'share_expires_at' => $shareExp,
         ]);
 
-        $shareUrl = rtrim((string) config('tempmail.public_base_url', url('/')), '/').'/s/'.$shareToken;
+        $shareUrl = MailboxService::buildShareUrl($shareToken);
 
         return response()->json([
             'share_token' => $shareToken,
             'share_url' => $shareUrl,
             'share_expires_at' => $shareExp->toIso8601String(),
         ]);
+    }
+
+    public function rename(Request $request): JsonResponse
+    {
+        /** @var Mailbox $mailbox */
+        $mailbox = $request->attributes->get('mailbox');
+
+        $validated = $request->validate([
+            'local_part' => ['required', 'string', 'max:32'],
+        ]);
+
+        try {
+            $updated = MailboxService::rename($mailbox, $validated['local_part']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'error' => 'invalid_local_part',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'address' => $updated->address,
+            'local_part' => $updated->local_part,
+            'aliases' => is_array($updated->aliases) ? $updated->aliases : [],
+        ]);
+    }
+
+    public function send(Request $request): JsonResponse
+    {
+        /** @var Mailbox $senderMailbox */
+        $senderMailbox = $request->attributes->get('mailbox');
+
+        $validated = $request->validate([
+            'to' => ['required', 'string', 'max:1000'],
+            'subject' => ['required', 'string', 'max:500'],
+            'body' => ['required', 'string', 'max:50000'],
+        ]);
+
+        $rawList = preg_split('/[,;\s]+/', trim($validated['to'])) ?: [];
+        $validEmails = array_values(array_unique(array_filter(
+            array_map(fn ($e) => Str::lower(trim($e)), $rawList),
+            fn ($e) => $e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL)
+        )));
+
+        if (empty($validEmails)) {
+            return response()->json([
+                'error' => 'invalid_recipient',
+                'message' => 'Masukkan minimal satu alamat email penerima yang valid.',
+            ], 422);
+        }
+
+        if (count($validEmails) > MailOutboundService::MAX_RECIPIENTS) {
+            return response()->json([
+                'error' => 'too_many_recipients',
+                'message' => 'Maksimal '.MailOutboundService::MAX_RECIPIENTS.' penerima per pengiriman.',
+            ], 422);
+        }
+
+        $result = MailOutboundService::sendFromMailbox(
+            $senderMailbox,
+            $validEmails,
+            $validated['subject'],
+            $validated['body']
+        );
+
+        return response()->json($result, $result['success'] ? 201 : 200);
     }
 
     public function sendInternal(Request $request): JsonResponse
