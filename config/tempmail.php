@@ -36,17 +36,17 @@ return [
         'relay_url' => env('OUTBOUND_RELAY_URL'),
         'relay_key' => env('OUTBOUND_RELAY_KEY'),
     ],
+    'internal' => [
+        'secret' => env('TEMPMAIL_INTERNAL_SECRET'),
+        'store_sender_name' => env('STORE_SENDER_NAME', 'SAHAJA Store Admin'),
+        'store_sender_email' => env('STORE_SENDER_EMAIL', 'store@sahaja-ai.my.id'),
+    ],
     'suite' => [
-        'ai' => [
-            'url' => env('AI_PROVIDER_URL'),
-            'api_key' => env('AI_API_KEY'),
-            'auto_label' => filter_var(env('MAIL_AI_AUTO_LABEL', false), FILTER_VALIDATE_BOOLEAN),
-        ],
         'cloud_sahaja' => [
             'base_url' => rtrim((string) env('CLOUD_SAHAJA_URL', 'https://cloud.sahaja-ai.my.id'), '/'),
             'save_endpoint' => (string) env('CLOUD_SAHAJA_SAVE_ENDPOINT', '/api/integrations/tempmail/save'),
             'internal_secret' => env('CLOUD_SAHAJA_INTERNAL_SECRET'),
-            'timeout' => (int) env('CLOUD_SAHAJA_TIMEOUT', 15),
+            'timeout' => max(30, (int) env('CLOUD_SAHAJA_TIMEOUT', 30)),
         ],
         'telegram' => [
             'bot_token' => env('TELEGRAM_BOT_TOKEN'),

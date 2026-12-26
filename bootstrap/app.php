@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminAuth::class,
             'mailbox.token' => \App\Http\Middleware\AttachMailboxByToken::class,
+            'internal.secret' => \App\Http\Middleware\VerifyInternalSecret::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\InboxController;
+use App\Http\Controllers\Api\InternalMailController;
 use App\Http\Controllers\Api\MailboxController;
 use App\Http\Controllers\Api\ShareController;
 use App\Http\Controllers\Api\TelegramWebhookController;
@@ -49,10 +50,13 @@ Route::middleware(['throttle:60,1', 'mailbox.token'])->group(function () {
     Route::delete('/mailbox/email/{id}/force', [InboxController::class, 'forceDelete']);
     Route::post('/mailbox/email/{id}/burn', [InboxController::class, 'burn']);
     Route::get('/mailbox/email/{id}/attachment/{index}', [InboxController::class, 'downloadAttachment']);
-    Route::post('/mailbox/email/{id}/ai/summarize', [InboxController::class, 'aiSummarize']);
-    Route::post('/mailbox/email/{id}/ai/phishing', [InboxController::class, 'aiPhishing']);
     Route::post('/mailbox/email/{id}/save-to-cloud', [InboxController::class, 'saveToCloud']);
     Route::delete('/mailbox/trash/empty', [InboxController::class, 'emptyTrash']);
+});
+
+Route::middleware(['internal.secret', 'throttle:120,1'])->prefix('internal')->group(function () {
+    Route::post('/ensure-permanent-mailbox', [InternalMailController::class, 'ensurePermanentMailbox']);
+    Route::post('/notify', [InternalMailController::class, 'notify']);
 });
 
 Route::middleware('throttle:30,1')->group(function () {

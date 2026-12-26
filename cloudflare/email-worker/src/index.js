@@ -1,7 +1,7 @@
 import PostalMime from 'postal-mime';
 
 const MAX_ATTACHMENTS_COUNT = 3;
-const MAX_ATTACHMENTS_TOTAL_KB = 2048;
+const MAX_ATTACHMENTS_TOTAL_KB = 4096;
 
 function arrayBufferToBase64(bytes) {
   let binary = '';

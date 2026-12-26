@@ -6,6 +6,7 @@ use App\Models\Mailbox;
 use App\Models\TempEmail;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -13,7 +14,22 @@ class CloudSahajaService
 {
     public const MAX_ATTACHMENTS_COUNT = 3;
 
-    public const MAX_ATTACHMENTS_TOTAL_KB = 2048;
+    public const MAX_ATTACHMENTS_TOTAL_KB = 4096;
+
+    public static function cleanBodyText(string $raw): string
+    {
+        if ($raw === '') {
+            return '';
+        }
+
+        $text = preg_replace('/<(style|script|head|noscript|svg)\b[^>]*>.*?<\/\1>/is', ' ', $raw) ?? $raw;
+        $text = preg_replace('/<!--.*?-->/s', ' ', $text) ?? $text;
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+
+        return trim($text);
+    }
 
     public static function saveEmailToCloud(User $user, TempEmail $email, Mailbox $mailbox): array
     {
@@ -26,15 +42,24 @@ class CloudSahajaService
             ];
         }
 
+        if ($user->token_expires_at !== null && $user->token_expires_at->isPast()) {
+            return [
+                'ok' => false,
+                'status_code' => 401,
+                'error' => 'cloud_auth_failed',
+                'message' => 'Sesi SAHAJA ID sudah berakhir. Silakan masuk kembali.',
+            ];
+        }
+
         $baseUrl = rtrim((string) config('tempmail.suite.cloud_sahaja.base_url', 'https://cloud.sahaja-ai.my.id'), '/');
         $savePath = '/'.ltrim((string) config('tempmail.suite.cloud_sahaja.save_endpoint', '/api/integrations/tempmail/save'), '/');
-        $timeout = max(3, (int) config('tempmail.suite.cloud_sahaja.timeout', 15));
+        $timeout = max(30, (int) config('tempmail.suite.cloud_sahaja.timeout', 30));
         $internalSecret = (string) config('tempmail.suite.cloud_sahaja.internal_secret', '');
 
         $rawBody = ! empty(trim((string) $email->body_text))
             ? (string) $email->body_text
             : (string) ($email->body_html ?? '');
-        $cleanBodyText = mb_substr(MailAiService::stripHtmlAndCss($rawBody), 0, 20000);
+        $cleanBodyText = mb_substr(self::cleanBodyText($rawBody), 0, 20000);
 
         $rawMeta = is_array($email->attachments_meta) ? $email->attachments_meta : [];
         $attachmentsMeta = [];
@@ -72,12 +97,13 @@ class CloudSahajaService
                 } else {
                     $truncated = true;
                 }
-            } elseif (! empty($att['stored_path'])) {
+            } elseif ($sizeKb > 0) {
                 $truncated = true;
             }
         }
 
-        $sizeKb = max(1, (int) ($email->size_kb ?: ceil(strlen($cleanBodyText) / 1024)));
+        $bodyKb = (int) ceil(strlen($cleanBodyText) / 1024);
+        $sizeKb = max(1, (int) ($email->size_kb ?: ($bodyKb + $totalAttKb)));
 
         $payload = [
             'source' => 'sahaja-mail',
@@ -100,6 +126,7 @@ class CloudSahajaService
         $headers = [
             'Authorization' => 'Bearer '.$user->access_token,
             'Accept' => 'application/json',
+            'Content-Type' => 'application/json',
             'X-Sahaja-Id-User' => (string) $user->provider_user_id,
             'X-Sahaja-Id-Email' => (string) ($user->sahaja_email ?: $user->email),
         ];
@@ -125,19 +152,25 @@ class CloudSahajaService
                 ];
             }
 
+            Log::warning('CloudSahaja save failed', [
+                'status' => $response->status(),
+                'email_id' => $email->id,
+                'user_id' => $user->id,
+            ]);
+
             if ($response->status() === 401 || $response->status() === 403) {
                 return [
                     'ok' => false,
-                    'status_code' => 422,
+                    'status_code' => 401,
                     'error' => 'cloud_auth_failed',
-                    'message' => 'Sesi SAHAJA ID tidak valid atau Cloud Sahaja belum mengenali akun ini.',
+                    'message' => 'Sesi SAHAJA ID tidak valid. Silakan masuk kembali.',
                 ];
             }
 
             if ($response->status() === 404) {
                 return [
                     'ok' => false,
-                    'status_code' => 422,
+                    'status_code' => 404,
                     'error' => 'cloud_user_not_linked',
                     'message' => (string) ($response->json('message') ?: 'Buka Cloud Sahaja dan masuk dengan SAHAJA ID terlebih dahulu.'),
                 ];
@@ -147,7 +180,7 @@ class CloudSahajaService
                 return [
                     'ok' => false,
                     'status_code' => 422,
-                    'error' => (string) ($response->json('error') ?: 'cloud_validation_error'),
+                    'error' => (string) ($response->json('error') ?: 'validation_error'),
                     'message' => (string) ($response->json('message') ?: 'Gagal menyimpan ke Cloud Sahaja (kuota/validasi).'),
                 ];
             }
@@ -155,15 +188,21 @@ class CloudSahajaService
             return [
                 'ok' => false,
                 'status_code' => 502,
-                'error' => 'cloud_error',
-                'message' => 'Cloud Sahaja mengembalikan status HTTP '.$response->status().'.',
+                'error' => 'cloud_unreachable',
+                'message' => 'Cloud Sahaja sedang tidak dapat dihubungi.',
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('CloudSahaja connection error', [
+                'email_id' => $email->id,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return [
                 'ok' => false,
                 'status_code' => 502,
                 'error' => 'cloud_unreachable',
-                'message' => 'Cloud Sahaja tidak dapat dihubungi saat ini.',
+                'message' => 'Cloud Sahaja sedang tidak dapat dihubungi.',
             ];
         }
     }

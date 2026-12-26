@@ -491,43 +491,6 @@ class TempmailTest extends TestCase
         $this->get('/s/'.$token)->assertOk()->assertSee('Shared Hello');
     }
 
-    public function test_ai_endpoints_handle_429_gracefully(): void
-    {
-        config([
-            'tempmail.suite.ai.url' => 'https://ai.example.test/chat',
-            'tempmail.suite.ai.api_key' => 'fake-key',
-        ]);
-
-        Http::fake([
-            'https://ai.example.test/*' => Http::response(['error' => 'rate_limited'], 429),
-        ]);
-
-        $mailbox = MailboxService::generate('1d');
-        $email = TempEmail::create([
-            'mailbox_id' => $mailbox->id,
-            'sender_email' => 'alert@suspicious.xyz',
-            'recipient_email' => $mailbox->address,
-            'subject' => 'Urgent: Verify your account password',
-            'body_text' => 'Click http://1.2.3.4/login immediately',
-            'size_kb' => 1,
-            'received_at' => now(),
-        ]);
-
-        $headers = ['X-Mailbox-Token' => $mailbox->token];
-
-        $this->withHeaders($headers)
-            ->postJson('/api/mailbox/email/'.$email->id.'/ai/summarize')
-            ->assertOk()
-            ->assertJsonPath('ok', false);
-
-        $phishing = $this->withHeaders($headers)
-            ->postJson('/api/mailbox/email/'.$email->id.'/ai/phishing')
-            ->assertOk()
-            ->assertJsonPath('ok', true);
-
-        $this->assertGreaterThanOrEqual(60, $phishing->json('score'));
-    }
-
     public function test_send_internal_between_sahaja_mailboxes(): void
     {
         $sender = MailboxService::generate('1d');
@@ -735,48 +698,6 @@ class TempmailTest extends TestCase
 
         $this->assertStringStartsWith('https://tempmail.sahaja-ai.my.id/s/', $resp->json('share_url'));
         $this->assertStringNotContainsString('localhost', $resp->json('share_url'));
-    }
-
-    public function test_ai_summarize_strips_style_and_html_before_and_after(): void
-    {
-        config([
-            'tempmail.suite.ai.url' => 'https://ai.example.test/chat',
-            'tempmail.suite.ai.api_key' => 'fake-key',
-        ]);
-
-        Http::fake(function ($request) {
-            // Ensure prompt sent to AI does not contain <style> or @media
-            $prompt = (string) ($request['prompt'] ?? '');
-            $this->assertStringNotContainsString('<style>', $prompt);
-            $this->assertStringNotContainsString('@media', $prompt);
-
-            return Http::response([
-                'summary' => '<p>Ini ringkasan bersih dengan kode OTP 554433.</p><style>.x{color:red}</style>',
-            ], 200);
-        });
-
-        $box = MailboxService::generate('1d');
-        $email = TempEmail::create([
-            'mailbox_id' => $box->id,
-            'sender_email' => 'noreply@meta.com',
-            'recipient_email' => $box->address,
-            'subject' => 'Kode Konfirmasi Meta',
-            'body_html' => '<html><head><style>@media all and (max-width:480px){.foo{display:none}}</style></head><body><p>Kode OTP Anda adalah <b>554433</b>.</p></body></html>',
-            'body_text' => null,
-            'otp_code' => '554433',
-            'size_kb' => 2,
-            'received_at' => now(),
-        ]);
-
-        $resp = $this->withHeader('X-Mailbox-Token', $box->token)
-            ->postJson('/api/mailbox/email/'.$email->id.'/ai/summarize')
-            ->assertOk()
-            ->assertJsonPath('ok', true);
-
-        $summary = (string) $resp->json('summary');
-        $this->assertStringContainsString('554433', $summary);
-        $this->assertStringNotContainsString('<p>', $summary);
-        $this->assertStringNotContainsString('<style>', $summary);
     }
 
     public function test_admin_overhauled_pages_render_with_new_ui_structure(): void
@@ -1035,7 +956,7 @@ class TempmailTest extends TestCase
         $this->actingAs($ssoUser)
             ->withHeader('X-Mailbox-Token', $box->token)
             ->postJson('/api/mailbox/email/'.$email->id.'/save-to-cloud')
-            ->assertStatus(422)
+            ->assertStatus(404)
             ->assertJsonPath('ok', false)
             ->assertJsonPath('error', 'cloud_user_not_linked');
 
@@ -1046,5 +967,185 @@ class TempmailTest extends TestCase
             ->assertStatus(502)
             ->assertJsonPath('ok', false)
             ->assertJsonPath('error', 'cloud_unreachable');
+    }
+
+    // ==================== v3.4 Feature Tests ====================
+
+    public function test_ai_routes_are_removed_and_return_404(): void
+    {
+        $box = MailboxService::generate('1d');
+        $email = TempEmail::create([
+            'mailbox_id' => $box->id,
+            'recipient_email' => $box->address,
+            'subject' => 'No AI',
+            'size_kb' => 1,
+            'received_at' => now(),
+        ]);
+
+        $headers = ['X-Mailbox-Token' => $box->token];
+        $this->withHeaders($headers)->postJson('/api/mailbox/email/'.$email->id.'/ai/summarize')->assertStatus(404);
+        $this->withHeaders($headers)->postJson('/api/mailbox/email/'.$email->id.'/ai/phishing')->assertStatus(404);
+    }
+
+    public function test_attachment_4096_kb_limit_and_cloud_save_handles_large_metadata(): void
+    {
+        Storage::fake('local');
+        config([
+            'tempmail.suite.cloud_sahaja.base_url' => 'https://cloud.example.test',
+            'tempmail.suite.cloud_sahaja.save_endpoint' => '/api/integrations/tempmail/save',
+            'tempmail.suite.cloud_sahaja.internal_secret' => 'sec-4096',
+        ]);
+
+        $ssoUser = User::factory()->create([
+            'provider' => 'sahaja_id',
+            'provider_user_id' => '606',
+            'username' => 'user606',
+            'sahaja_email' => 'user606@sahaja-ai.my.id',
+            'access_token' => 'tok-606',
+            'is_admin' => false,
+        ]);
+
+        $box = MailboxService::generate('7d', null, [], $ssoUser->id);
+
+        // 2444 KB attachment (<= 4096 KB) should be stored locally
+        $bytes2444 = str_repeat('A', 2444 * 1024);
+        $this->withHeader('X-Webhook-Secret', 'test-secret-1234567890123456789012')
+            ->postJson('/api/webhook/mail', [
+                'to' => $box->address,
+                'from_email' => 'sender@example.com',
+                'subject' => 'File 2444 KB',
+                'body_text' => 'Terlampir 2444 KB',
+                'size_kb' => 2450,
+                'attachments_meta' => [['name' => 'doc.pdf', 'size_kb' => 2444, 'mime' => 'application/pdf']],
+                'attachments_data' => [['name' => 'doc.pdf', 'size_kb' => 2444, 'mime' => 'application/pdf', 'content_base64' => base64_encode($bytes2444)]],
+            ])
+            ->assertNoContent();
+
+        $emailSmall = TempEmail::where('mailbox_id', $box->id)->where('subject', 'File 2444 KB')->firstOrFail();
+        $this->assertNotEmpty($emailSmall->attachments_meta[0]['stored_path'] ?? null);
+
+        // > 4096 KB attachment -> metadata kept, stored_path null, Cloud save still succeeds with body_text
+        $emailLarge = TempEmail::create([
+            'mailbox_id' => $box->id,
+            'sender_email' => 'sender@example.com',
+            'recipient_email' => $box->address,
+            'subject' => 'File 5000 KB',
+            'body_text' => 'Body tetap terkirim ke Cloud.',
+            'attachments_meta' => [['name' => 'huge.zip', 'size_kb' => 5000, 'mime' => 'application/zip', 'stored_path' => null]],
+            'size_kb' => 5000,
+            'received_at' => now(),
+        ]);
+
+        Http::fake(function ($request) {
+            $this->assertSame([], $request['attachments_data']);
+            $this->assertCount(1, $request['attachments_meta']);
+            $this->assertTrue($request['truncated']);
+
+            return Http::response(['ok' => true, 'cloud_file_id' => 99], 201);
+        });
+
+        $this->actingAs($ssoUser)
+            ->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/email/'.$emailLarge->id.'/save-to-cloud')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+    }
+
+    public function test_sso_callback_provisions_permanent_mailbox_spared_by_purge(): void
+    {
+        config([
+            'sahaja_id.client_id' => 'client-test-123',
+            'sahaja_id.client_secret' => 'secret-xyz',
+            'sahaja_id.redirect_uri' => 'https://tempmail.sahaja-ai.my.id/auth/sahaja-id/callback',
+            'sahaja_id.token_url' => 'https://auth.sahaja-ai.my.id/oauth/token',
+            'sahaja_id.userinfo_url' => 'https://auth.sahaja-ai.my.id/api/user',
+        ]);
+
+        Http::fake([
+            'https://auth.sahaja-ai.my.id/oauth/token' => Http::response(['access_token' => 'tok_perm', 'expires_in' => 3600], 200),
+            'https://auth.sahaja-ai.my.id/api/user' => Http::response([
+                'id' => 901,
+                'name' => 'Monyet Dev',
+                'username' => 'monyet',
+                'sahaja_email' => 'monyet@sahaja-ai.my.id',
+                'email' => 'monyet@sahaja-ai.my.id',
+            ], 200),
+        ]);
+
+        $this->withSession(['sahaja_id_oauth_state' => 'state-perm'])
+            ->get('/auth/sahaja-id/callback?state=state-perm&code=code-perm')
+            ->assertRedirect('/app?login=success');
+
+        $permBox = Mailbox::where('local_part', 'monyet')->firstOrFail();
+        $this->assertTrue($permBox->is_permanent);
+        $this->assertSame('forever', $permBox->lifespan);
+        $this->assertNull($permBox->expires_at);
+
+        // Even if expires_at somehow set in past, tempmail:purge MUST NOT delete is_permanent=true
+        $permBox->update(['expires_at' => now()->subDay()]);
+        Artisan::call('tempmail:purge');
+        $this->assertDatabaseHas('mailboxes', ['id' => $permBox->id]);
+    }
+
+    public function test_internal_ensure_permanent_mailbox_and_notify_api(): void
+    {
+        config(['tempmail.internal.secret' => 'internal-secret-store-xyz']);
+
+        // Without / wrong secret -> 403
+        $this->postJson('/api/internal/ensure-permanent-mailbox', [
+            'username' => 'storedev',
+            'sahaja_user_id' => '333',
+        ])->assertStatus(403);
+
+        $this->withHeader('X-Internal-Secret', 'wrong')
+            ->postJson('/api/internal/notify', ['to' => 'storedev@sahaja-ai.my.id', 'subject' => 'Hi', 'body_text' => 'Test'])
+            ->assertStatus(403);
+
+        $headers = ['X-Internal-Secret' => 'internal-secret-store-xyz'];
+
+        // Ensure permanent mailbox -> 200 created=true
+        $this->withHeaders($headers)
+            ->postJson('/api/internal/ensure-permanent-mailbox', [
+                'username' => 'storedev',
+                'sahaja_user_id' => '333',
+                'sahaja_email' => 'storedev@sahaja-ai.my.id',
+                'name' => 'Store Dev',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('address', 'storedev@sahaja-ai.my.id')
+            ->assertJsonPath('created', true);
+
+        // Notify existing permanent mailbox -> 201
+        $this->withHeaders($headers)
+            ->postJson('/api/internal/notify', [
+                'to' => 'storedev@sahaja-ai.my.id',
+                'sender_name' => 'SAHAJA Store Admin',
+                'sender_email' => 'store@sahaja-ai.my.id',
+                'subject' => 'Aplikasi Anda Disetujui',
+                'body_text' => 'Selamat, aplikasi Anda telah live di SAHAJA Store.',
+                'is_admin_message' => true,
+                'label' => 'important',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('mailbox_address', 'storedev@sahaja-ai.my.id');
+
+        $this->assertDatabaseHas('temp_emails', [
+            'recipient_email' => 'storedev@sahaja-ai.my.id',
+            'subject' => 'Aplikasi Anda Disetujui',
+            'is_admin_message' => true,
+            'label' => 'important',
+        ]);
+
+        // Notify non-existent mailbox -> 404
+        $this->withHeaders($headers)
+            ->postJson('/api/internal/notify', [
+                'to' => 'ghostuser@sahaja-ai.my.id',
+                'subject' => 'Test',
+                'body_text' => 'Body',
+            ])
+            ->assertStatus(404)
+            ->assertJsonPath('error', 'mailbox_not_found');
     }
 }

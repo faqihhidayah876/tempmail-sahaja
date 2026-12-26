@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#0b57d0">
-    <meta name="description" content="SAHAJA Mail — Layanan email sementara bergaya Gmail dengan auto-extract OTP, Ringkasan AI, Share QR, dan proteksi Cloudflare Edge.">
+    <meta name="description" content="SAHAJA Mail — Layanan email sementara bergaya Gmail dengan auto-extract OTP, Mailbox Permanen SAHAJA ID, Cloud Sahaja, Share QR, dan proteksi Cloudflare Edge.">
     <title>SAHAJA Mail — Email Sementara, Pengalaman Kelas Enterprise</title>
     <link rel="icon" type="image/png" href="https://cdn.dbimg.app/M4mw49WL.png">
     <link rel="manifest" href="/manifest.webmanifest">
@@ -137,7 +137,7 @@
                 </h1>
 
                 <p class="text-sm sm:text-lg text-[#5f6368] dark:text-[#9aa0a6] leading-relaxed max-w-xl break-words">
-                    Buat alamat <strong class="text-[#1f1f1f] dark:text-white">&#64;{{ config('tempmail.domain') }}</strong> instan tanpa registrasi. Nikmati antarmuka mirip Gmail, deteksi OTP 1-klik, Ringkasan AI bersih, integrasi Cloud Sahaja, dan keamanan sandbox di edge Cloudflare.
+                    Buat alamat <strong class="text-[#1f1f1f] dark:text-white">&#64;{{ config('tempmail.domain') }}</strong> instan tanpa registrasi. Nikmati antarmuka mirip Gmail, deteksi OTP 1-klik, Mailbox Permanen SAHAJA ID, integrasi Cloud Sahaja, dan keamanan sandbox di edge Cloudflare.
                 </p>
 
                 <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
@@ -169,7 +169,7 @@
                         <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">Auto-Extract OTP</span>
                     </div>
                     <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">SAHAJA AI Ready</span>
+                        <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">SAHAJA ID Sync</span>
                     </div>
                     <div class="flex items-center gap-1.5 min-w-0">
                         <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">Cloudflare Edge</span>
@@ -248,14 +248,14 @@
                         </div>
                     </div>
 
-                    <!-- Floating Glass Card: AI Ready -->
+                    <!-- Floating Glass Card: Permanent Mailbox & Cloud Ready -->
                     <div class="relative mt-4 rounded-2xl bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md border border-white/40 dark:border-[#334155] p-3.5 shadow-xl flex items-center gap-3">
                         <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-[#0b57d0] to-[#38bdf8] text-white flex items-center justify-center shrink-0">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
                         </div>
                         <div class="min-w-0 flex-1 text-left">
-                            <div class="text-xs font-bold text-[#1f1f1f] dark:text-white">Ringkasan AI Siap • Bebas HTML/CSS</div>
-                            <p class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] truncate">Kode verifikasi 652800 berlaku 10 menit. Skor phishing: 0/100 (Aman).</p>
+                            <div class="text-xs font-bold text-[#1f1f1f] dark:text-white">Mailbox Permanen &amp; Cloud Sahaja Siap</div>
+                            <p class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] truncate">Sinkron lintas perangkat dengan SAHAJA ID &amp; arsipkan email 1-klik ke Cloud Sahaja.</p>
                         </div>
                     </div>
                 </div>
@@ -305,11 +305,11 @@
                 <!-- 4 -->
                 <div class="reveal rounded-2xl bg-white dark:bg-[#181c25] border border-[#e0e3e7] dark:border-[#2d2e30] overflow-hidden hover:-translate-y-1 hover:shadow-lg transition flex flex-col">
                     <div class="h-28 bg-gradient-to-r from-indigo-600 to-cyan-500 relative overflow-hidden">
-                        <img src="https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1200&q=80" alt="Ringkasan SAHAJA AI dan deteksi phishing" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="w-full h-full object-cover opacity-80">
+                        <img src="https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1200&q=80" alt="Mailbox permanen SAHAJA ID lintas perangkat" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="w-full h-full object-cover opacity-80">
                     </div>
                     <div class="p-6 flex-1">
-                        <h3 class="text-base font-bold mb-1.5">Ringkas dengan SAHAJA AI</h3>
-                        <p class="text-sm text-[#5f6368] dark:text-[#9aa0a6]">Ringkas email panjang secara bersih bebas kode HTML/CSS serta jalankan pemeriksaan risiko phishing on-demand.</p>
+                        <h3 class="text-base font-bold mb-1.5">Mailbox Permanen SAHAJA ID</h3>
+                        <p class="text-sm text-[#5f6368] dark:text-[#9aa0a6]">Masuk dengan SAHAJA ID untuk mendapatkan alamat permanen &#64;{{ config('tempmail.domain') }} yang tersinkron lintas perangkat &amp; menerima notifikasi ekosistem.</p>
                     </div>
                 </div>
 
@@ -376,7 +376,7 @@
                     ['01', 'Buka & Generate Mailbox', 'Pilih masa aktif 1 jam, 1 hari, 7 hari, 30 hari, atau selamanya tanpa perlu membuat akun.'],
                     ['02', 'Gunakan di Layanan Apa Pun', 'Salin alamat sekali klik untuk pendaftaran aplikasi, testing developer, atau verifikasi OTP.'],
                     ['03', 'Email Masuk Otomatis', 'Cloudflare Email Routing & Worker meneruskan email masuk ke inbox dengan auto-refresh 30 detik.'],
-                    ['04', 'Salin OTP, Ringkas & Auto-Purge', 'Salin kode OTP 1-klik, ringkas dengan AI, atau biarkan sistem menghapus otomatis saat kedaluwarsa.'],
+                    ['04', 'Salin OTP, Simpan Cloud & Auto-Purge', 'Salin kode OTP 1-klik, simpan email ke Cloud Sahaja, atau biarkan sistem menghapus otomatis saat kedaluwarsa.'],
                 ] as $step)
                     <div class="reveal rounded-2xl bg-[#f6f8fc] dark:bg-[#181c25] border border-[#e8eaed] dark:border-[#2d2e30] p-6 relative">
                         <div class="text-3xl font-extrabold text-[#0b57d0]/20 dark:text-[#60a5fa]/25 mb-3">{{ $step[0] }}</div>
@@ -451,7 +451,7 @@
                 <a href="https://sahaja-ai.my.id" target="_blank" rel="noopener noreferrer" class="reveal group rounded-2xl border border-[#e0e3e7] dark:border-[#2d2e30] bg-[#f6f8fc] dark:bg-[#181c25] p-6 hover:border-[#0b57d0] dark:hover:border-[#60a5fa] transition">
                     <div class="text-xs font-semibold text-[#0b57d0] dark:text-[#a8c7fa] mb-2">AI Assistant</div>
                     <h3 class="text-lg font-bold group-hover:text-[#0b57d0] dark:group-hover:text-[#a8c7fa]">SAHAJA AI</h3>
-                    <p class="text-xs text-[#5f6368] dark:text-[#9aa0a6] mt-2">Platform asisten AI yang mendukung ringkasan email & analisis keamanan phishing.</p>
+                    <p class="text-xs text-[#5f6368] dark:text-[#9aa0a6] mt-2">Platform asisten AI modern dalam ekosistem SAHAJA Suite.</p>
                 </a>
 
                 <a href="https://cloud.sahaja-ai.my.id" target="_blank" rel="noopener noreferrer" class="reveal group rounded-2xl border border-[#e0e3e7] dark:border-[#2d2e30] bg-[#f6f8fc] dark:bg-[#181c25] p-6 hover:border-[#0b57d0] dark:hover:border-[#60a5fa] transition">

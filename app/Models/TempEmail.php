@@ -25,8 +25,6 @@ class TempEmail extends Model
         'body_text',
         'attachments_meta',
         'size_kb',
-        'phishing_score',
-        'ai_summary',
         'is_admin_message',
         'is_internal',
         'is_sent',
@@ -44,7 +42,6 @@ class TempEmail extends Model
      */
     protected $casts = [
         'size_kb' => 'integer',
-        'phishing_score' => 'integer',
         'attachments_meta' => 'array',
         'is_admin_message' => 'boolean',
         'is_internal' => 'boolean',
@@ -110,7 +107,6 @@ class TempEmail extends Model
             'thread_id' => $this->thread_id,
             'has_attachments' => count($attachments) > 0,
             'attachments_count' => count($attachments),
-            'phishing_score' => $this->phishing_score,
         ];
     }
 }

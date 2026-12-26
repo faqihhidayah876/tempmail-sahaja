@@ -121,12 +121,13 @@
                     </svg>
                 </button>
 
-                <!-- Switcher Dropdown -->
+                <!-- Switcher Dropdown (Fixed inside viewport on mobile, absolute right on desktop) -->
                 <div
                     x-show="showSwitcher"
                     x-cloak
                     x-transition
-                    class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-2 z-50"
+                    @keydown.escape.window="showSwitcher = false"
+                    class="fixed left-3 right-3 top-16 z-[85] w-auto max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto md:absolute md:left-auto md:right-0 md:top-full md:mt-2 md:w-80 md:max-w-[90vw] md:max-h-none md:overflow-visible rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-2"
                 >
                     <div class="px-3 py-2 flex items-center justify-between border-b border-[#f1f3f4] dark:border-[#3c4043]">
                         <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6]">Mailbox Saya</span>
@@ -161,9 +162,10 @@
                             >
                                 <div class="min-w-0 flex-1">
                                     <div class="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="m.address"></div>
-                                    <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] flex items-center gap-1.5">
+                                    <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] flex items-center gap-1.5 flex-wrap">
                                         <span x-text="formatExpiry(m.expires_at)" :class="isMailboxExpired(m) && 'text-red-500 font-medium'"></span>
-                                        <span x-show="m.visibility === 'private'" class="px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 text-[10px]">Private</span>
+                                        <span x-show="m.is_permanent" class="px-1.5 py-0.2 rounded-full bg-[#d3e3fd] text-[#001d35] dark:bg-[#0842a0] dark:text-[#d3e3fd] text-[10px] font-semibold">Permanen</span>
+                                        <span x-show="m.visibility === 'private' && !m.is_permanent" class="px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 text-[10px]">Private</span>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
@@ -184,6 +186,7 @@
                                     </button>
                                     <button
                                         type="button"
+                                        x-show="!m.is_permanent"
                                         @click.stop="removeMailbox(m.token)"
                                         title="Hapus dari daftar"
                                         class="p-1.5 rounded-full text-[#5f6368] dark:text-[#9aa0a6] hover:text-red-600 dark:hover:text-red-400 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
@@ -244,12 +247,12 @@
                         </svg>
                     </button>
 
-                    <!-- Account Popover -->
+                    <!-- Account Popover (Fixed inside viewport on mobile, absolute right on desktop) -->
                     <div
                         x-show="showAccountMenu"
                         x-cloak
                         x-transition
-                        class="absolute right-0 top-full mt-2 w-72 max-w-[92vw] rounded-2xl bg-white dark:bg-[#2d2e30] shadow-2xl border border-[#e0e3e7] dark:border-[#3c4043] p-2 z-[80]"
+                        class="fixed left-3 right-3 top-16 z-[85] w-auto max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto md:absolute md:left-auto md:right-0 md:top-full md:mt-2 md:w-72 md:max-w-[90vw] md:max-h-none md:overflow-visible rounded-2xl bg-white dark:bg-[#2d2e30] shadow-2xl border border-[#e0e3e7] dark:border-[#3c4043] p-2"
                     >
                         <!-- Account Header -->
                         <div class="p-3 rounded-xl bg-[#f6f8fc] dark:bg-[#1f1f1f] mb-1.5">
@@ -586,9 +589,11 @@
                             ></span>
 
                             <span class="truncate flex-1 min-w-0" :class="[isMailboxExpired(m) && 'line-through opacity-60', sidebarCollapsed && 'md:hidden']" x-text="m.address"></span>
+                            <span x-show="m.is_permanent" class="px-1.5 py-0.2 rounded-full bg-[#d3e3fd] text-[#001d35] dark:bg-[#0842a0] dark:text-[#d3e3fd] text-[9px] font-semibold shrink-0" :class="sidebarCollapsed && 'md:hidden'">Permanen</span>
                             <span x-show="(m.unread || 0) > 0" x-text="m.unread" class="text-[11px] font-semibold shrink-0" :class="sidebarCollapsed && 'md:hidden'"></span>
                             <button
                                 type="button"
+                                x-show="!m.is_permanent"
                                 @click.stop="removeMailbox(m.token)"
                                 title="Hapus dari daftar"
                                 class="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 hover:text-red-600 dark:hover:text-red-400 shrink-0 transition cursor-pointer"
@@ -689,8 +694,10 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5 min-w-0">
                                     <span class="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="mailboxInfo?.address || activeMailbox()?.address"></span>
+                                    <span x-show="mailboxInfo?.is_permanent" x-cloak class="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-[#d3e3fd] text-[#001d35] dark:bg-[#0842a0] dark:text-[#d3e3fd] shrink-0">Permanen</span>
                                     <button
                                         type="button"
+                                        x-show="!mailboxInfo?.is_permanent"
                                         @click="openRenameModal()"
                                         title="Ubah nama email"
                                         aria-label="Ubah nama email"
@@ -1056,35 +1063,8 @@
                                         </template>
                                     </div>
 
-                                    <!-- Suite Actions: Compact Gmail Icon Buttons -->
+                                    <!-- Suite Actions: Cloud Sahaja Icon Button -->
                                     <div class="flex items-center gap-1">
-                                        <button
-                                            type="button"
-                                            @click="runAiSummarize()"
-                                            :disabled="aiSummaryLoading"
-                                            title="Ringkas dengan SAHAJA AI"
-                                            aria-label="Ringkas dengan SAHAJA AI"
-                                            class="h-9 px-2.5 lg:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#eaf1fb] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
-                                        >
-                                            <svg class="w-4 h-4 shrink-0" :class="aiSummaryLoading && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
-                                            </svg>
-                                            <span class="hidden lg:inline" x-text="aiSummaryLoading ? 'Meringkas...' : 'Ringkas AI'"></span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            @click="runAiPhishing()"
-                                            :disabled="aiPhishingLoading"
-                                            title="Cek Phishing"
-                                            aria-label="Cek Phishing"
-                                            class="h-9 w-9 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
-                                        >
-                                            <svg class="w-[18px] h-[18px]" :class="aiPhishingLoading && 'animate-pulse'" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                                            </svg>
-                                        </button>
-
                                         <button
                                             type="button"
                                             @click="saveEmailToCloud()"
@@ -1145,22 +1125,6 @@
                                         </div>
                                     </div>
 
-                                    <!-- AI Summary & Phishing Collapsible Panels -->
-                                    <div x-show="aiSummaryResult" x-cloak class="p-3 rounded-xl bg-[#f6f8fc] dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-xs space-y-1">
-                                        <div class="font-semibold text-[#0b57d0] dark:text-[#a8c7fa]">Ringkasan AI</div>
-                                        <p class="text-[#1f1f1f] dark:text-[#e3e3e3] whitespace-pre-wrap" x-text="aiSummaryResult?.summary || aiSummaryResult?.message"></p>
-                                    </div>
-
-                                    <div x-show="aiPhishingResult" x-cloak class="p-3 rounded-xl border text-xs space-y-1"
-                                        :class="aiPhishingResult?.level === 'high' ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200' : (aiPhishingResult?.level === 'medium' ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200' : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200')"
-                                    >
-                                        <div class="font-semibold" x-text="'Skor Risiko Phishing: ' + (aiPhishingResult?.score ?? '-') + '/100'"></div>
-                                        <template x-for="r in (aiPhishingResult?.reasons || [])" :key="r">
-                                            <div x-text="'• ' + r"></div>
-                                        </template>
-                                        <div x-show="aiPhishingResult?.ai_note" x-text="aiPhishingResult?.ai_note" class="italic opacity-80"></div>
-                                    </div>
-
                                     <!-- Attachments -->
                                     <div x-show="(selectedEmail.attachments || []).length > 0" x-cloak class="flex flex-wrap gap-2">
                                         <template x-for="att in (selectedEmail.attachments || [])" :key="att.index">
@@ -1175,7 +1139,7 @@
                                                 >
                                                     Unduh
                                                 </button>
-                                                <span x-show="!att.downloadable" class="text-[10px] text-amber-600 dark:text-amber-400">Terlalu besar</span>
+                                                <span x-show="!att.downloadable" class="text-[10px] text-[#5f6368] dark:text-[#9aa0a6]">Metadata saja</span>
                                             </div>
                                         </template>
                                     </div>
@@ -1615,10 +1579,20 @@
         x-show="toast.show"
         x-cloak
         x-transition
-        class="fixed bottom-4 left-4 sm:left-6 z-[110] px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white max-w-[calc(100vw-2rem)]"
-        :class="toast.type === 'error' ? 'bg-red-600' : 'bg-[#202124] dark:bg-[#303134]'"
-        x-text="toast.message"
-    ></div>
+        class="fixed bottom-4 left-4 sm:left-6 z-[110] px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white max-w-[calc(100vw-2rem)] flex items-center gap-3"
+        :class="toast.type === 'error' ? 'bg-red-600' : (toast.type === 'success' ? 'bg-emerald-600' : 'bg-[#202124] dark:bg-[#303134]')"
+    >
+        <span x-text="toast.message"></span>
+        <a
+            x-show="toast.url"
+            x-cloak
+            :href="toast.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline font-semibold whitespace-nowrap shrink-0"
+            x-text="toast.urlLabel || 'Buka'"
+        ></a>
+    </div>
 
 </body>
 </html>

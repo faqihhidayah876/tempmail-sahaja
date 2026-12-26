@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Mailbox;
 use App\Models\TempEmail;
 use App\Services\CloudSahajaService;
-use App\Services\MailAiService;
 use App\Services\MailboxService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -167,8 +166,6 @@ class InboxController extends Controller
             'label' => $email->label ?: 'inbox',
             'thread_id' => $email->thread_id,
             'attachments' => $attachments,
-            'phishing_score' => $email->phishing_score,
-            'ai_summary' => $email->ai_summary,
             'burn_after_read' => $mailbox->burn_after_read,
         ]);
     }
@@ -339,26 +336,6 @@ class InboxController extends Controller
             'Content-Type' => $mime,
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
-    }
-
-    public function aiSummarize(Request $request, $id): JsonResponse
-    {
-        /** @var Mailbox $mailbox */
-        $mailbox = $request->attributes->get('mailbox');
-
-        $email = TempEmail::where('mailbox_id', $mailbox->id)->findOrFail($id);
-
-        return response()->json(MailAiService::summarize($email));
-    }
-
-    public function aiPhishing(Request $request, $id): JsonResponse
-    {
-        /** @var Mailbox $mailbox */
-        $mailbox = $request->attributes->get('mailbox');
-
-        $email = TempEmail::where('mailbox_id', $mailbox->id)->findOrFail($id);
-
-        return response()->json(MailAiService::checkPhishing($email));
     }
 
     public function saveToCloud(Request $request, $id): JsonResponse

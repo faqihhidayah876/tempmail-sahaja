@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\MailboxService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -136,6 +137,9 @@ class SahajaIdAuthController extends Controller
 
             Auth::login($user, true);
             $request->session()->regenerate();
+
+            // Auto-provision permanent mailbox {username}@sahaja-ai.my.id
+            MailboxService::ensurePermanentMailbox($user, $request->ip());
 
             return redirect('/app?login=success');
         } catch (Throwable) {

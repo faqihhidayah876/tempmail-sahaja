@@ -13,7 +13,7 @@ class EmailIngestService
 {
     public const MAX_ATTACHMENTS_COUNT = 3;
 
-    public const MAX_ATTACHMENTS_TOTAL_KB = 2048;
+    public const MAX_ATTACHMENTS_TOTAL_KB = 4096;
 
     public static function ingest(array $payload): ?TempEmail
     {

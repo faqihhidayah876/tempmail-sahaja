@@ -18,6 +18,7 @@ class Mailbox extends Model
         'address',
         'token',
         'lifespan',
+        'is_permanent',
         'visibility',
         'pin_hash',
         'prefix_alias',
@@ -45,6 +46,7 @@ class Mailbox extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'is_permanent' => 'boolean',
         'aliases' => 'array',
         'burn_after_read' => 'boolean',
         'extended_count' => 'integer',

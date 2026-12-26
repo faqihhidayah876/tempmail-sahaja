@@ -84,6 +84,7 @@ class MailboxController extends Controller
             'local_part' => $mailbox->local_part,
             'aliases' => is_array($mailbox->aliases) ? $mailbox->aliases : [],
             'lifespan' => $mailbox->lifespan,
+            'is_permanent' => (bool) $mailbox->is_permanent,
             'visibility' => $mailbox->visibility,
             'has_pin' => $mailbox->hasPin(),
             'burn_after_read' => $mailbox->burn_after_read,
@@ -365,6 +366,7 @@ class MailboxController extends Controller
                     'address' => $m->address,
                     'local_part' => $m->local_part,
                     'lifespan' => $m->lifespan,
+                    'is_permanent' => (bool) $m->is_permanent,
                     'visibility' => $m->visibility,
                     'expires_at' => $m->expires_at?->toIso8601String(),
                     'created_at' => $m->created_at?->toIso8601String(),
@@ -415,6 +417,13 @@ class MailboxController extends Controller
 
         if ((int) $mailbox->user_id !== (int) Auth::id()) {
             return response()->json(['error' => 'forbidden'], 403);
+        }
+
+        if ($mailbox->is_permanent) {
+            return response()->json([
+                'error' => 'cannot_delete_permanent_mailbox',
+                'message' => 'Mailbox permanen akun SAHAJA ID tidak dapat dihapus.',
+            ], 422);
         }
 
         MailboxService::cleanupAttachmentsForMailbox($mailbox->id);

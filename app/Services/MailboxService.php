@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Mailbox;
 use App\Models\TempEmail;
+use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -128,6 +130,10 @@ class MailboxService
 
     public static function rename(Mailbox $mailbox, string $newLocalPart): Mailbox
     {
+        if ($mailbox->is_permanent) {
+            throw new InvalidArgumentException('Mailbox permanen akun SAHAJA ID tidak dapat diubah namanya.');
+        }
+
         $candidate = Str::lower(trim($newLocalPart));
 
         if (! preg_match('/^[a-z0-9][a-z0-9._-]{2,31}$/', $candidate)) {
@@ -238,9 +244,67 @@ class MailboxService
         }
     }
 
+    /**
+     * Ensure permanent mailbox {username}@domain exists for an SSO user.
+     *
+     * @return array{mailbox: ?Mailbox, created: bool, conflict: bool}
+     */
+    public static function ensurePermanentMailbox(User $user, ?string $ip = null): array
+    {
+        $username = Str::lower(trim((string) ($user->username ?? '')));
+        if ($username === '' || ! preg_match('/^[a-z0-9]([a-z0-9._-]{1,28}[a-z0-9])?$/', $username)) {
+            return ['mailbox' => null, 'created' => false, 'conflict' => false];
+        }
+
+        $domain = (string) config('tempmail.domain', 'sahaja-ai.my.id');
+        $address = $username.'@'.$domain;
+
+        $existing = Mailbox::where('local_part', $username)->first();
+        if ($existing) {
+            if ($existing->user_id !== null && (int) $existing->user_id !== (int) $user->id) {
+                Log::warning('Permanent mailbox conflict for SSO user', [
+                    'username' => $username,
+                    'user_id' => $user->id,
+                    'owner_user_id' => $existing->user_id,
+                ]);
+
+                return ['mailbox' => null, 'created' => false, 'conflict' => true];
+            }
+
+            $existing->update([
+                'user_id' => $user->id,
+                'is_permanent' => true,
+                'lifespan' => 'forever',
+                'expires_at' => null,
+            ]);
+
+            return ['mailbox' => $existing->fresh(), 'created' => false, 'conflict' => false];
+        }
+
+        $mailbox = Mailbox::create([
+            'user_id' => $user->id,
+            'local_part' => $username,
+            'address' => $address,
+            'token' => Str::random(48),
+            'lifespan' => 'forever',
+            'is_permanent' => true,
+            'visibility' => 'private',
+            'aliases' => [],
+            'burn_after_read' => false,
+            'extended_count' => 0,
+            'lookup_count' => 0,
+            'expires_at' => null,
+            'ip_created' => $ip,
+            'last_accessed_at' => now(),
+        ]);
+
+        return ['mailbox' => $mailbox, 'created' => true, 'conflict' => false];
+    }
+
     public static function purgeExpired(): int
     {
-        $expiredIds = Mailbox::whereNotNull('expires_at')
+        $expiredIds = Mailbox::where('is_permanent', false)
+            ->whereNotNull('expires_at')
             ->where('expires_at', '<', now())
             ->pluck('id');
 
@@ -257,7 +321,8 @@ class MailboxService
 
     public static function purgeOldestForever(int $limit = 10): int
     {
-        $ids = Mailbox::whereNull('expires_at')
+        $ids = Mailbox::where('is_permanent', false)
+            ->whereNull('expires_at')
             ->orderByRaw('COALESCE(last_accessed_at, created_at) ASC')
             ->limit($limit)
             ->pluck('id');

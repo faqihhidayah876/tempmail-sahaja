@@ -82,11 +82,7 @@ window.mailApp = () => ({
     pollInterval: null,
     invalidTokenNotified: false,
 
-    // AI & Cloud state
-    aiSummaryLoading: false,
-    aiSummaryResult: null,
-    aiPhishingLoading: false,
-    aiPhishingResult: null,
+    // Cloud state
     cloudSaving: false,
 
     // Notifications
@@ -94,7 +90,7 @@ window.mailApp = () => ({
 
     // Toast
     toastTimeout: null,
-    toast: { show: false, message: '', type: 'info' },
+    toast: { show: false, message: '', type: 'info', url: '', urlLabel: '' },
 
     // Custom Confirm Modal
     confirmModal: {
@@ -602,6 +598,10 @@ window.mailApp = () => ({
 
     removeMailbox(token) {
         const target = this.mailboxes.find((m) => m.token === token);
+        if (target?.is_permanent) {
+            this.showToast('Mailbox permanen akun SAHAJA ID tidak dapat dihapus.', 'error');
+            return;
+        }
         const label = target ? target.address : 'mailbox ini';
 
         if (this.isLoggedIn && target?.id) {
@@ -779,16 +779,6 @@ window.mailApp = () => ({
             const wasRead = existing ? existing.is_read : true;
             const data = await this.apiFetch('/api/mailbox/email/' + id);
             this.selectedEmail = data;
-            this.aiSummaryResult = data.ai_summary ? { ok: true, summary: data.ai_summary, cached: true } : null;
-            this.aiPhishingResult =
-                data.phishing_score !== null && data.phishing_score !== undefined
-                    ? {
-                          ok: true,
-                          score: data.phishing_score,
-                          level: data.phishing_score >= 60 ? 'high' : data.phishing_score >= 30 ? 'medium' : 'low',
-                          reasons: [],
-                      }
-                    : null;
 
             if (existing) {
                 existing.is_read = true;
@@ -813,8 +803,6 @@ window.mailApp = () => ({
     async closeSelectedEmail() {
         const current = this.selectedEmail;
         this.selectedEmail = null;
-        this.aiSummaryResult = null;
-        this.aiPhishingResult = null;
 
         if (current && current.burn_after_read) {
             try {
@@ -1158,34 +1146,6 @@ window.mailApp = () => ({
         }
     },
 
-    async runAiSummarize() {
-        if (!this.selectedEmail) return;
-        this.aiSummaryLoading = true;
-        try {
-            this.aiSummaryResult = await this.apiFetch(`/api/mailbox/email/${this.selectedEmail.id}/ai/summarize`, {
-                method: 'POST',
-            });
-        } catch {
-            this.aiSummaryResult = { ok: false, message: 'Gagal menghubungi layanan AI.' };
-        } finally {
-            this.aiSummaryLoading = false;
-        }
-    },
-
-    async runAiPhishing() {
-        if (!this.selectedEmail) return;
-        this.aiPhishingLoading = true;
-        try {
-            this.aiPhishingResult = await this.apiFetch(`/api/mailbox/email/${this.selectedEmail.id}/ai/phishing`, {
-                method: 'POST',
-            });
-        } catch {
-            this.aiPhishingResult = { ok: false, message: 'Gagal menjalankan pemeriksaan phishing.' };
-        } finally {
-            this.aiPhishingLoading = false;
-        }
-    },
-
     async saveEmailToCloud() {
         if (!this.selectedEmail) return;
 
@@ -1209,15 +1169,22 @@ window.mailApp = () => ({
                 method: 'POST',
             });
             if (res?.ok) {
-                this.showToast(res.message || 'Email disimpan ke Cloud Sahaja');
+                this.showToast(
+                    res.message || 'Email disimpan ke Cloud Sahaja',
+                    'success',
+                    res.cloud_url || 'https://cloud.sahaja-ai.my.id',
+                    'Buka Cloud Sahaja'
+                );
             } else {
                 this.showToast(res?.message || 'Gagal menyimpan ke Cloud Sahaja', 'error');
             }
         } catch (e) {
-            if (e?.status === 401 && e?.error === 'login_required') {
-                this.showToast('Masuk dengan SAHAJA ID untuk menyimpan ke Cloud Sahaja.', 'error');
+            if (e?.status === 401 || e?.error === 'cloud_auth_failed') {
+                this.showToast('Sesi berakhir, silakan masuk kembali.', 'error');
+            } else if (e?.status === 404 || e?.error === 'cloud_user_not_linked') {
+                this.showToast('Masuk ke Cloud Sahaja dengan SAHAJA ID dulu, lalu coba lagi.', 'error');
             } else {
-                this.showToast(e?.message || 'Cloud Sahaja tidak dapat dihubungi saat ini.', 'error');
+                this.showToast(e?.message || 'Cloud Sahaja sedang tidak dapat dihubungi.', 'error');
             }
         } finally {
             this.cloudSaving = false;
@@ -1358,12 +1325,12 @@ window.mailApp = () => ({
         }
     },
 
-    showToast(message, type = 'info') {
-        this.toast = { show: true, message, type };
+    showToast(message, type = 'info', url = '', urlLabel = '') {
+        this.toast = { show: true, message, type, url, urlLabel };
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
         this.toastTimeout = setTimeout(() => {
             this.toast.show = false;
-        }, 2800);
+        }, url ? 5000 : 2800);
     },
 
     toggleDarkMode() {
