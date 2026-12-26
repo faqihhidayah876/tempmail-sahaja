@@ -97,56 +97,6 @@
                 </svg>
             </button>
 
-            <!-- SAHAJA ID SSO Login Pill (Guest) / Account Menu (Logged-In) -->
-            <template x-if="authReady && !isLoggedIn">
-                <a
-                    href="/auth/sahaja-id/redirect"
-                    title="Masuk dengan SAHAJA ID"
-                    class="h-10 px-2.5 sm:px-3.5 rounded-full bg-white dark:bg-[#2d2e30] border border-[#d0d7de] dark:border-[#3c4043] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#0b57d0] dark:text-[#a8c7fa] transition shrink-0"
-                >
-                    <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-5 w-5 object-contain shrink-0">
-                    <span class="hidden sm:inline">Masuk</span>
-                </a>
-            </template>
-
-            <template x-if="authReady && isLoggedIn">
-                <div class="relative" @click.outside="showAccountMenu = false">
-                    <button
-                        type="button"
-                        @click="showAccountMenu = !showAccountMenu"
-                        title="Akun SAHAJA ID"
-                        class="h-10 px-2 sm:px-3 rounded-full bg-[#eaf1fb] dark:bg-[#0842a0]/50 border border-[#d3e3fd] dark:border-[#3c4043] flex items-center gap-2 max-w-[160px] sm:max-w-[210px] transition cursor-pointer"
-                    >
-                        <img x-show="authUser?.avatar" :src="authUser?.avatar" alt="" class="h-6 w-6 rounded-full object-cover shrink-0">
-                        <span x-show="!authUser?.avatar" class="h-6 w-6 rounded-full bg-[#0b57d0] text-white text-[11px] font-bold flex items-center justify-center shrink-0" x-text="initials(authUser?.name || authUser?.username || 'S')"></span>
-                        <span class="hidden sm:inline truncate text-xs font-semibold text-[#001d35] dark:text-[#d3e3fd]" x-text="authUser?.sahaja_email || authUser?.username"></span>
-                    </button>
-
-                    <div
-                        x-show="showAccountMenu"
-                        x-cloak
-                        x-transition
-                        class="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-3 z-50 space-y-2.5"
-                    >
-                        <div class="pb-2 border-b border-[#f1f3f4] dark:border-[#3c4043]">
-                            <div class="text-xs font-bold text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="authUser?.name || authUser?.username"></div>
-                            <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] truncate" x-text="authUser?.sahaja_email"></div>
-                            <div class="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                <span>Akun SAHAJA ID • Sinkron Server Aktif</span>
-                            </div>
-                        </div>
-                        <button
-                            type="button"
-                            @click="logoutAccount()"
-                            class="w-full py-2 px-3 rounded-full text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-center transition cursor-pointer"
-                        >
-                            Keluar
-                        </button>
-                    </div>
-                </div>
-            </template>
-
             <!-- Mailbox Switcher (Mobile circular avatar / Desktop full pill) -->
             <div class="relative" @click.outside="showSwitcher = false">
                 <button
@@ -264,6 +214,121 @@
                     </div>
                 </div>
             </div>
+
+            <!-- SAHAJA ID SSO Login Pill (Guest) / Account Popover (Logged-In) -->
+            <template x-if="authReady && !isLoggedIn">
+                <a
+                    href="/auth/sahaja-id/redirect"
+                    title="Masuk dengan SAHAJA ID"
+                    class="h-10 px-2.5 sm:px-3.5 rounded-full bg-white dark:bg-[#2d2e30] border border-[#d0d7de] dark:border-[#3c4043] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#0b57d0] dark:text-[#a8c7fa] transition shrink-0"
+                >
+                    <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-5 w-5 object-contain shrink-0">
+                    <span class="hidden sm:inline">Masuk</span>
+                </a>
+            </template>
+
+            <template x-if="authReady && isLoggedIn">
+                <div class="relative" @click.outside="showAccountMenu = false" @keydown.escape.window="showAccountMenu = false">
+                    <button
+                        type="button"
+                        @click="showAccountMenu = !showAccountMenu; showSwitcher = false"
+                        title="Akun SAHAJA ID"
+                        aria-label="Menu Akun SAHAJA ID"
+                        class="h-10 pl-1 pr-2 md:px-2.5 rounded-full bg-[#eaf1fb] dark:bg-[#0842a0]/50 border border-[#d3e3fd] dark:border-[#3c4043] hover:shadow-md flex items-center gap-2 max-w-[190px] md:max-w-[230px] transition cursor-pointer"
+                    >
+                        <img x-show="authUser?.avatar" :src="authUser?.avatar" alt="" class="h-8 w-8 rounded-full object-cover shrink-0">
+                        <span x-show="!authUser?.avatar" class="h-8 w-8 rounded-full bg-[#0b57d0] text-white text-xs font-bold flex items-center justify-center shrink-0" x-text="initials(authUser?.name || authUser?.username || 'S')"></span>
+                        <span class="hidden md:inline truncate max-w-[150px] text-xs font-semibold text-[#001d35] dark:text-[#d3e3fd]" x-text="authUser?.sahaja_email || authUser?.username"></span>
+                        <svg class="w-3.5 h-3.5 text-[#5f6368] dark:text-[#c4c7c5] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <!-- Account Popover -->
+                    <div
+                        x-show="showAccountMenu"
+                        x-cloak
+                        x-transition
+                        class="absolute right-0 top-full mt-2 w-72 max-w-[92vw] rounded-2xl bg-white dark:bg-[#2d2e30] shadow-2xl border border-[#e0e3e7] dark:border-[#3c4043] p-2 z-[80]"
+                    >
+                        <!-- Account Header -->
+                        <div class="p-3 rounded-xl bg-[#f6f8fc] dark:bg-[#1f1f1f] mb-1.5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <img x-show="authUser?.avatar" :src="authUser?.avatar" alt="" class="h-10 w-10 rounded-full object-cover shrink-0">
+                                <span x-show="!authUser?.avatar" class="h-10 w-10 rounded-full bg-[#0b57d0] text-white text-sm font-bold flex items-center justify-center shrink-0" x-text="initials(authUser?.name || authUser?.username || 'S')"></span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-bold text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="authUser?.name || authUser?.username"></div>
+                                    <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6] truncate" x-text="authUser?.sahaja_email"></div>
+                                </div>
+                            </div>
+                            <div class="mt-2.5 flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] text-[10px] font-semibold text-[#0b57d0] dark:text-[#a8c7fa]">
+                                    <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-3.5 w-3.5 object-contain">
+                                    <span>SAHAJA ID</span>
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    <span>Sinkron server aktif</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Menu Items -->
+                        <div class="space-y-0.5 py-1">
+                            <a
+                                href="https://cloud.sahaja-ai.my.id"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043]/60 transition"
+                            >
+                                <svg class="w-4 h-4 text-[#0b57d0] dark:text-[#a8c7fa] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
+                                </svg>
+                                <span>Buka Cloud Sahaja</span>
+                            </a>
+
+                            <a
+                                href="https://auth.sahaja-ai.my.id"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043]/60 transition"
+                            >
+                                <svg class="w-4 h-4 text-[#5f6368] dark:text-[#9aa0a6] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                                <span>Kelola Akun (SAHAJA ID)</span>
+                            </a>
+
+                            <button
+                                type="button"
+                                x-show="activeToken"
+                                @click="showAccountMenu = false; showSettingsModal = true"
+                                class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043]/60 transition cursor-pointer text-left"
+                            >
+                                <svg class="w-4 h-4 text-[#5f6368] dark:text-[#9aa0a6] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                                <span>Pengaturan Mailbox</span>
+                            </button>
+                        </div>
+
+                        <div class="my-1.5 border-t border-[#f1f3f4] dark:border-[#3c4043]"></div>
+
+                        <!-- Red Logout Button -->
+                        <button
+                            type="button"
+                            @click="confirmLogout()"
+                            class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                            </svg>
+                            <span>Keluar</span>
+                        </button>
+                    </div>
+                </div>
+            </template>
         </div>
     </header>
 
@@ -1028,7 +1093,7 @@
                                             aria-label="Simpan ke Cloud Sahaja"
                                             class="h-9 w-9 rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f1f3f4] dark:hover:bg-[#2d2e30] disabled:opacity-60 transition cursor-pointer"
                                         >
-                                            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                            <svg class="w-[18px] h-[18px]" :class="cloudSaving && 'animate-pulse text-[#0b57d0]'" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
                                             </svg>
                                         </button>

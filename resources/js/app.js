@@ -250,6 +250,18 @@ window.mailApp = () => ({
         }
     },
 
+    confirmLogout() {
+        this.showAccountMenu = false;
+        this.askConfirm({
+            title: 'Keluar dari akun SAHAJA ID?',
+            message: 'Anda akan keluar dari sesi ini. Daftar mailbox yang tersimpan di browser akan dibersihkan; mailbox milik akun SAHAJA ID tetap aman di server.',
+            confirmText: 'Keluar',
+            cancelText: 'Batal',
+            danger: true,
+            onConfirm: () => this.logoutAccount(),
+        });
+    },
+
     async logoutAccount() {
         try {
             await fetch('/logout', {
@@ -1176,26 +1188,37 @@ window.mailApp = () => ({
 
     async saveEmailToCloud() {
         if (!this.selectedEmail) return;
+
+        if (!this.isLoggedIn) {
+            this.askConfirm({
+                title: 'Masuk untuk Simpan ke Cloud Sahaja',
+                message: 'Simpan email dan lampiran langsung ke akun Cloud Sahaja Anda dengan masuk menggunakan SAHAJA ID.',
+                confirmText: 'Masuk dengan SAHAJA ID',
+                cancelText: 'Batal',
+                danger: false,
+                onConfirm: () => {
+                    window.location.href = '/auth/sahaja-id/redirect';
+                },
+            });
+            return;
+        }
+
         this.cloudSaving = true;
         try {
             const res = await this.apiFetch(`/api/mailbox/email/${this.selectedEmail.id}/save-to-cloud`, {
                 method: 'POST',
             });
-            this.showToast(res.message || 'Tersimpan');
-            if (res.fallback_download) {
-                const content = `Subject: ${this.selectedEmail.subject}\nFrom: ${this.selectedEmail.sender_email}\nDate: ${this.selectedEmail.received_at}\n\n${this.selectedEmail.body_text || this.selectedEmail.body_html || ''}`;
-                const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `email-${this.selectedEmail.id}.txt`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
+            if (res?.ok) {
+                this.showToast(res.message || 'Email disimpan ke Cloud Sahaja');
+            } else {
+                this.showToast(res?.message || 'Gagal menyimpan ke Cloud Sahaja', 'error');
             }
-        } catch {
-            this.showToast('Gagal menyimpan ke Cloud Sahaja', 'error');
+        } catch (e) {
+            if (e?.status === 401 && e?.error === 'login_required') {
+                this.showToast('Masuk dengan SAHAJA ID untuk menyimpan ke Cloud Sahaja.', 'error');
+            } else {
+                this.showToast(e?.message || 'Cloud Sahaja tidak dapat dihubungi saat ini.', 'error');
+            }
         } finally {
             this.cloudSaving = false;
         }

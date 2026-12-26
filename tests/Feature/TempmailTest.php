@@ -945,4 +945,106 @@ class TempmailTest extends TestCase
 
         $this->getJson('/api/user/mailboxes')->assertStatus(401);
     }
+
+    // ==================== v3.2.1 Cloud Sahaja Phase 1 Tests ====================
+
+    public function test_save_to_cloud_requires_login_for_guest(): void
+    {
+        $box = MailboxService::generate('1d');
+        $email = TempEmail::create([
+            'mailbox_id' => $box->id,
+            'sender_email' => 'hello@example.com',
+            'recipient_email' => $box->address,
+            'subject' => 'Guest Cloud Test',
+            'body_text' => 'Body',
+            'size_kb' => 2,
+            'received_at' => now(),
+        ]);
+
+        $this->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/email/'.$email->id.'/save-to-cloud')
+            ->assertStatus(401)
+            ->assertJsonPath('error', 'login_required');
+    }
+
+    public function test_save_to_cloud_sends_sso_headers_and_handles_success_404_and_timeout(): void
+    {
+        config([
+            'tempmail.suite.cloud_sahaja.base_url' => 'https://cloud.example.test',
+            'tempmail.suite.cloud_sahaja.save_endpoint' => '/api/integrations/tempmail/save',
+            'tempmail.suite.cloud_sahaja.internal_secret' => 'shared-secret-999',
+        ]);
+
+        $ssoUser = User::factory()->create([
+            'provider' => 'sahaja_id',
+            'provider_user_id' => '505',
+            'username' => 'faqih505',
+            'sahaja_email' => 'faqih505@sahaja-ai.my.id',
+            'access_token' => 'sso-bearer-token-abc',
+            'is_admin' => false,
+        ]);
+
+        $box = MailboxService::generate('7d', null, [], $ssoUser->id);
+        $email = TempEmail::create([
+            'mailbox_id' => $box->id,
+            'sender_email' => 'billing@example.com',
+            'recipient_email' => $box->address,
+            'subject' => 'Invoice Cloud',
+            'body_text' => 'Detail tagihan.',
+            'size_kb' => 5,
+            'received_at' => now(),
+        ]);
+
+        $attempt = 0;
+        Http::fake(function ($request) use (&$attempt) {
+            $attempt++;
+
+            if ($attempt === 1) {
+                $this->assertSame('Bearer sso-bearer-token-abc', $request->header('Authorization')[0] ?? '');
+                $this->assertSame('505', $request->header('X-Sahaja-Id-User')[0] ?? '');
+                $this->assertSame('faqih505@sahaja-ai.my.id', $request->header('X-Sahaja-Id-Email')[0] ?? '');
+                $this->assertSame('shared-secret-999', $request->header('X-Internal-Secret')[0] ?? '');
+                $this->assertIsInt($request['size_kb']);
+
+                return Http::response([
+                    'ok' => true,
+                    'cloud_file_id' => 123,
+                    'url' => 'https://cloud.example.test/files/123',
+                ], 201);
+            }
+
+            if ($attempt === 2) {
+                return Http::response([
+                    'error' => 'user_not_linked',
+                    'message' => 'Buka Cloud Sahaja dan masuk dengan SAHAJA ID terlebih dahulu.',
+                ], 404);
+            }
+
+            throw new \Illuminate\Http\Client\ConnectionException('Connection timed out');
+        });
+
+        // 1. Success (201) + verify headers & integer size_kb
+        $this->actingAs($ssoUser)
+            ->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/email/'.$email->id.'/save-to-cloud')
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('cloud_file_id', 123);
+
+        // 2. 404 user_not_linked -> polite error
+        $this->actingAs($ssoUser)
+            ->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/email/'.$email->id.'/save-to-cloud')
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error', 'cloud_user_not_linked');
+
+        // 3. Connection exception -> polite cloud_unreachable (never 500)
+        $this->actingAs($ssoUser)
+            ->withHeader('X-Mailbox-Token', $box->token)
+            ->postJson('/api/mailbox/email/'.$email->id.'/save-to-cloud')
+            ->assertStatus(502)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error', 'cloud_unreachable');
+    }
 }

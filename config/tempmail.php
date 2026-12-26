@@ -43,8 +43,10 @@ return [
             'auto_label' => filter_var(env('MAIL_AI_AUTO_LABEL', false), FILTER_VALIDATE_BOOLEAN),
         ],
         'cloud_sahaja' => [
-            'url' => env('CLOUD_SAHAJA_API_URL'),
-            'api_key' => env('CLOUD_SAHAJA_API_KEY'),
+            'base_url' => rtrim((string) env('CLOUD_SAHAJA_URL', 'https://cloud.sahaja-ai.my.id'), '/'),
+            'save_endpoint' => (string) env('CLOUD_SAHAJA_SAVE_ENDPOINT', '/api/integrations/tempmail/save'),
+            'internal_secret' => env('CLOUD_SAHAJA_INTERNAL_SECRET'),
+            'timeout' => (int) env('CLOUD_SAHAJA_TIMEOUT', 15),
         ],
         'telegram' => [
             'bot_token' => env('TELEGRAM_BOT_TOKEN'),

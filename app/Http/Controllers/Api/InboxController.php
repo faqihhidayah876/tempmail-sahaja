@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -365,9 +366,20 @@ class InboxController extends Controller
         /** @var Mailbox $mailbox */
         $mailbox = $request->attributes->get('mailbox');
 
-        $email = TempEmail::where('mailbox_id', $mailbox->id)->findOrFail($id);
+        if (! Auth::check()) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'login_required',
+                'message' => 'Masuk dengan SAHAJA ID untuk menyimpan ke Cloud Sahaja.',
+            ], 401);
+        }
 
-        return response()->json(CloudSahajaService::saveEmail($email));
+        $email = TempEmail::where('mailbox_id', $mailbox->id)->findOrFail($id);
+        $result = CloudSahajaService::saveEmailToCloud(Auth::user(), $email, $mailbox);
+        $statusCode = (int) ($result['status_code'] ?? ($result['ok'] ? 200 : 422));
+        unset($result['status_code']);
+
+        return response()->json($result, $statusCode);
     }
 
     /**
