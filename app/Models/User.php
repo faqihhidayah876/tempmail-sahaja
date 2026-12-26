@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -20,6 +21,14 @@ class User extends Authenticatable
         'email',
         'password',
         'is_admin',
+        'provider',
+        'provider_user_id',
+        'username',
+        'sahaja_email',
+        'avatar',
+        'access_token',
+        'refresh_token',
+        'token_expires_at',
         'last_login_at',
     ];
 
@@ -29,6 +38,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'access_token',
+        'refresh_token',
     ];
 
     /**
@@ -42,7 +53,13 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'token_expires_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
+    }
+
+    public function mailboxes(): HasMany
+    {
+        return $this->hasMany(Mailbox::class);
     }
 }

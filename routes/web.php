@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\LookupLogController;
 use App\Http\Controllers\Admin\MailboxController;
 use App\Http\Controllers\Admin\MessageController;
 use App\Http\Controllers\Api\ShareController;
+use App\Http\Controllers\Auth\SahajaIdAuthController;
 use App\Http\Controllers\Web\MailAppController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +14,10 @@ Route::get('/', [MailAppController::class, 'landing'])->name('landing');
 Route::get('/app', [MailAppController::class, 'index'])->name('home');
 Route::redirect('/mail', '/app');
 Route::get('/s/{share_token}', [ShareController::class, 'show'])->name('share.show');
+
+Route::get('/auth/sahaja-id/redirect', [SahajaIdAuthController::class, 'redirect'])->name('auth.sahaja-id.redirect');
+Route::get('/auth/sahaja-id/callback', [SahajaIdAuthController::class, 'callback'])->name('auth.sahaja-id.callback');
+Route::post('/logout', [SahajaIdAuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('admin.login');
 Route::post('/admin/login', [AuthController::class, 'login'])

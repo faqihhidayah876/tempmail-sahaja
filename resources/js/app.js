@@ -17,8 +17,16 @@ window.mailApp = () => ({
     showRenameModal: false,
     showMobileFabMenu: false,
     showSwitcher: false,
+    showAccountMenu: false,
     showMobileSidebar: false,
     sidebarCollapsed: false,
+
+    // Auth / SSO SAHAJA ID state
+    authUser: null,
+    isLoggedIn: false,
+    authReady: false,
+    guestLifespans: ['1h', '1d'],
+    userLifespans: ['1h', '1d', '7d', '30d', 'forever'],
 
     // Generate form
     selectedLifespan: '1d',
@@ -26,6 +34,7 @@ window.mailApp = () => ({
     newPin: '',
     newBurnAfterRead: false,
     generating: false,
+    generateError: '',
 
     // Lookup form
     lookupAddress: '',
@@ -105,6 +114,14 @@ window.mailApp = () => ({
         text: '',
     },
 
+    csrfToken() {
+        return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    },
+
+    isLifespanLocked(lifespan) {
+        return !this.isLoggedIn && !this.guestLifespans.includes(lifespan);
+    },
+
     async init() {
         this.darkMode = localStorage.getItem('sahaja_dark') === '1';
         this.sidebarCollapsed = localStorage.getItem('sahaja_sidebar_collapsed') === '1';
@@ -117,24 +134,138 @@ window.mailApp = () => ({
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
 
-        this.loadMailboxes();
-        this.activeToken = localStorage.getItem(ACTIVE_KEY);
-
-        if (!this.mailboxes.length) {
-            this.activeToken = null;
-            localStorage.removeItem(ACTIVE_KEY);
-            return;
+        // Check ?login=success / ?login=failed feedback from OAuth2 callback
+        const urlParams = new URLSearchParams(window.location.search);
+        const loginStatus = urlParams.get('login');
+        if (loginStatus === 'success') {
+            this.showToast('Berhasil masuk dengan SAHAJA ID');
+            window.history.replaceState({}, '', '/app');
+        } else if (loginStatus === 'failed') {
+            this.showToast('Gagal masuk dengan SAHAJA ID. Silakan coba lagi.', 'error');
+            window.history.replaceState({}, '', '/app');
         }
 
-        if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
-            this.activeToken = this.mailboxes[0].token;
-            localStorage.setItem(ACTIVE_KEY, this.activeToken);
+        await this.checkAuth();
+
+        if (this.isLoggedIn) {
+            // Claim any guest mailboxes stored in localStorage
+            this.loadMailboxes();
+            if (this.mailboxes.length > 0) {
+                const guestTokens = this.mailboxes.map((m) => m.token).filter(Boolean);
+                if (guestTokens.length > 0) {
+                    await this.claimGuestMailboxes(guestTokens);
+                }
+                localStorage.removeItem(STORAGE_KEY);
+            }
+
+            await this.syncUserMailboxes();
+            this.activeToken = localStorage.getItem(ACTIVE_KEY);
+            if (!this.mailboxes.length) {
+                this.activeToken = null;
+                localStorage.removeItem(ACTIVE_KEY);
+                return;
+            }
+            if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
+                const firstActive = this.mailboxes.find((m) => !m.is_expired && !this.isMailboxExpired(m)) || this.mailboxes[0];
+                this.activeToken = firstActive.token;
+                localStorage.setItem(ACTIVE_KEY, this.activeToken);
+            }
+        } else {
+            this.loadMailboxes();
+            this.activeToken = localStorage.getItem(ACTIVE_KEY);
+
+            if (!this.mailboxes.length) {
+                this.activeToken = null;
+                localStorage.removeItem(ACTIVE_KEY);
+                return;
+            }
+
+            if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
+                this.activeToken = this.mailboxes[0].token;
+                localStorage.setItem(ACTIVE_KEY, this.activeToken);
+            }
         }
 
         const ok = await this.loadMailboxInfo({ silent: false });
         if (ok && this.activeToken) {
             await this.loadInbox({ silent: true });
             this.startPolling();
+        }
+    },
+
+    async checkAuth() {
+        try {
+            const res = await fetch('/api/auth/me', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                this.isLoggedIn = Boolean(data.authenticated);
+                this.authUser = data.user || null;
+                if (data.limits?.guest_lifespans) this.guestLifespans = data.limits.guest_lifespans;
+                if (data.limits?.user_lifespans) this.userLifespans = data.limits.user_lifespans;
+            }
+        } catch {
+            this.isLoggedIn = false;
+            this.authUser = null;
+        } finally {
+            this.authReady = true;
+        }
+    },
+
+    async claimGuestMailboxes(tokens) {
+        try {
+            await fetch('/api/mailbox/claim', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': this.csrfToken(),
+                },
+                body: JSON.stringify({ tokens }),
+            });
+        } catch {
+            // ignore non-critical claim error
+        }
+    },
+
+    async syncUserMailboxes() {
+        if (!this.isLoggedIn) return;
+        try {
+            const res = await fetch('/api/user/mailboxes', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                this.mailboxes = (data.mailboxes || []).map((m) => ({
+                    ...m,
+                    expired: Boolean(m.is_expired),
+                }));
+            }
+        } catch {
+            // ignore
+        }
+    },
+
+    async logoutAccount() {
+        try {
+            await fetch('/logout', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': this.csrfToken(),
+                },
+            });
+        } catch {
+            // ignore
+        } finally {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(ACTIVE_KEY);
+            window.location.href = '/app';
         }
     },
 
@@ -247,15 +378,23 @@ window.mailApp = () => ({
     },
 
     async apiFetch(path, options = {}) {
+        const method = (options.method || 'GET').toUpperCase();
         const headers = {
             Accept: 'application/json',
             ...(options.headers || {}),
         };
+        if (method !== 'GET' && method !== 'HEAD') {
+            headers['X-CSRF-TOKEN'] = this.csrfToken();
+        }
         if (this.activeToken) {
             headers['X-Mailbox-Token'] = this.activeToken;
         }
 
-        const res = await fetch(path, { ...options, headers });
+        const res = await fetch(path, {
+            credentials: 'same-origin',
+            ...options,
+            headers,
+        });
         if (!res.ok) {
             let errBody = {};
             try {
@@ -277,6 +416,13 @@ window.mailApp = () => ({
 
     async generateMailbox(lifespan = null) {
         const chosen = lifespan || this.selectedLifespan || '1d';
+        this.generateError = '';
+        if (this.isLifespanLocked(chosen)) {
+            this.generateError = 'Masuk dengan SAHAJA ID untuk masa aktif 7 hari, 30 hari, atau selamanya.';
+            this.showToast(this.generateError, 'error');
+            return;
+        }
+
         this.generating = true;
         try {
             const payload = {
@@ -290,20 +436,29 @@ window.mailApp = () => ({
 
             const res = await fetch('/api/mailbox/generate', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
                     Accept: 'application/json',
+                    'X-CSRF-TOKEN': this.csrfToken(),
                 },
                 body: JSON.stringify(payload),
             });
 
             if (!res.ok) {
                 const err = await res.json().catch(() => ({ message: 'Gagal membuat mailbox' }));
+                this.generateError = err.message || 'Gagal membuat mailbox';
                 throw err;
             }
 
             const data = await res.json();
-            this.adoptMailboxRecord(data);
+            if (this.isLoggedIn) {
+                await this.syncUserMailboxes();
+                this.activeToken = data.token;
+                localStorage.setItem(ACTIVE_KEY, this.activeToken);
+            } else {
+                this.adoptMailboxRecord(data);
+            }
 
             this.showGenerateModal = false;
             this.showMobileSidebar = false;
@@ -368,9 +523,11 @@ window.mailApp = () => ({
 
             const res = await fetch(endpoint, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
                     Accept: 'application/json',
+                    'X-CSRF-TOKEN': this.csrfToken(),
                 },
                 body: JSON.stringify(body),
             });
@@ -434,6 +591,55 @@ window.mailApp = () => ({
     removeMailbox(token) {
         const target = this.mailboxes.find((m) => m.token === token);
         const label = target ? target.address : 'mailbox ini';
+
+        if (this.isLoggedIn && target?.id) {
+            this.askConfirm({
+                title: 'Hapus Mailbox Permanen?',
+                message: `Hapus ${label} beserta seluruh emailnya dari akun SAHAJA ID Anda?`,
+                confirmText: 'Ya, Hapus',
+                cancelText: 'Batal',
+                danger: true,
+                onConfirm: async () => {
+                    try {
+                        const res = await fetch(`/api/user/mailboxes/${target.id}`, {
+                            method: 'DELETE',
+                            credentials: 'same-origin',
+                            headers: {
+                                Accept: 'application/json',
+                                'X-CSRF-TOKEN': this.csrfToken(),
+                            },
+                        });
+                        if (!res.ok && res.status !== 204) throw new Error('delete_failed');
+
+                        this.showSwitcher = false;
+                        this.showMobileSidebar = false;
+                        await this.syncUserMailboxes();
+
+                        if (this.activeToken === token) {
+                            this.activeToken = this.mailboxes[0]?.token || null;
+                            this.selectedEmail = null;
+                            this.selectedIds = [];
+                            this.emails = [];
+                            this.mailboxInfo = null;
+
+                            if (this.activeToken) {
+                                localStorage.setItem(ACTIVE_KEY, this.activeToken);
+                                const ok = await this.loadMailboxInfo({ silent: true });
+                                if (ok) await this.loadInbox({ silent: true });
+                            } else {
+                                localStorage.removeItem(ACTIVE_KEY);
+                                this.stopPolling();
+                            }
+                        }
+                        this.showToast('Mailbox dihapus dari akun');
+                    } catch {
+                        this.showToast('Gagal menghapus mailbox', 'error');
+                    }
+                },
+            });
+            return;
+        }
+
         this.askConfirm({
             title: 'Hapus Mailbox dari Daftar?',
             message: `Hapus ${label} dari daftar browser Anda? Mailbox di server tetap aktif sampai kedaluwarsa.`,

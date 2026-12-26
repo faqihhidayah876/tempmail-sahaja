@@ -15,7 +15,8 @@ class MailboxController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
 
-        $mailboxes = Mailbox::withCount('emails')
+        $mailboxes = Mailbox::with('user:id,name,username,sahaja_email,email')
+            ->withCount('emails')
             ->when($search !== '', function ($query) use ($search) {
                 $like = '%'.$search.'%';
                 $query->where(function ($q) use ($like) {
@@ -32,6 +33,7 @@ class MailboxController extends Controller
 
     public function show(Mailbox $mailbox): View
     {
+        $mailbox->load('user:id,name,username,sahaja_email,email');
         $emails = $mailbox->emails()
             ->orderByDesc('received_at')
             ->limit(200)

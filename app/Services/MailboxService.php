@@ -14,9 +14,11 @@ class MailboxService
 {
     public const VALID_LIFESPANS = ['1h', '1d', '7d', '30d', 'forever'];
 
+    public const GUEST_LIFESPANS = ['1h', '1d'];
+
     public const MAX_EXTEND_COUNT = 5;
 
-    public static function generate(string $lifespan, ?string $ip = null, array $options = []): Mailbox
+    public static function generate(string $lifespan, ?string $ip = null, array $options = [], ?int $userId = null): Mailbox
     {
         if (! in_array($lifespan, self::VALID_LIFESPANS, true)) {
             throw new InvalidArgumentException("Invalid lifespan: {$lifespan}");
@@ -40,6 +42,7 @@ class MailboxService
         }
 
         return Mailbox::create([
+            'user_id' => $userId ?? ($options['user_id'] ?? null),
             'local_part' => $localPart,
             'address' => $localPart.'@'.$domain,
             'token' => Str::random(48),

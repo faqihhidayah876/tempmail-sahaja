@@ -28,6 +28,7 @@
                 <thead class="bg-[#f6f8fc] dark:bg-[#2d2e30] text-[11px] uppercase tracking-wider text-[#5f6368] dark:text-[#9aa0a6]">
                     <tr>
                         <th class="px-4 py-3">Address</th>
+                        <th class="px-4 py-3">Pemilik</th>
                         <th class="px-4 py-3">Visibility</th>
                         <th class="px-4 py-3">Lookups</th>
                         <th class="px-4 py-3">Telegram</th>
@@ -42,6 +43,15 @@
                             <td class="px-4 py-3">
                                 <div class="font-medium">{{ $mailbox->address }}</div>
                                 <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">{{ $mailbox->lifespan }} · {{ $mailbox->ip_created ?? '-' }}</div>
+                            </td>
+                            <td class="px-4 py-3 text-xs">
+                                @if ($mailbox->user)
+                                    <span class="px-2 py-0.5 rounded-full bg-[#eaf1fb] dark:bg-[#0842a0]/50 text-[#0b57d0] dark:text-[#a8c7fa] font-medium">
+                                        {{ $mailbox->user->sahaja_email ?: $mailbox->user->username ?: $mailbox->user->email }}
+                                    </span>
+                                @else
+                                    <span class="text-[#5f6368] dark:text-[#9aa0a6]">Guest</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3 text-xs">
                                 <span class="px-2 py-0.5 rounded-full font-semibold {{ $mailbox->visibility === 'private' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200' }}">
@@ -86,7 +96,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-[#5f6368] dark:text-[#9aa0a6] text-xs">Tidak ada mailbox ditemukan.</td>
+                            <td colspan="8" class="px-4 py-8 text-center text-[#5f6368] dark:text-[#9aa0a6] text-xs">Tidak ada mailbox ditemukan.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#0b57d0">
     <title>SAHAJA Mail — Temporary Email</title>
     <link rel="icon" type="image/png" href="https://cdn.dbimg.app/M4mw49WL.png">
@@ -95,6 +96,56 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
                 </svg>
             </button>
+
+            <!-- SAHAJA ID SSO Login Pill (Guest) / Account Menu (Logged-In) -->
+            <template x-if="authReady && !isLoggedIn">
+                <a
+                    href="/auth/sahaja-id/redirect"
+                    title="Masuk dengan SAHAJA ID"
+                    class="h-10 px-2.5 sm:px-3.5 rounded-full bg-white dark:bg-[#2d2e30] border border-[#d0d7de] dark:border-[#3c4043] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#0b57d0] dark:text-[#a8c7fa] transition shrink-0"
+                >
+                    <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-5 w-5 object-contain shrink-0">
+                    <span class="hidden sm:inline">Masuk</span>
+                </a>
+            </template>
+
+            <template x-if="authReady && isLoggedIn">
+                <div class="relative" @click.outside="showAccountMenu = false">
+                    <button
+                        type="button"
+                        @click="showAccountMenu = !showAccountMenu"
+                        title="Akun SAHAJA ID"
+                        class="h-10 px-2 sm:px-3 rounded-full bg-[#eaf1fb] dark:bg-[#0842a0]/50 border border-[#d3e3fd] dark:border-[#3c4043] flex items-center gap-2 max-w-[160px] sm:max-w-[210px] transition cursor-pointer"
+                    >
+                        <img x-show="authUser?.avatar" :src="authUser?.avatar" alt="" class="h-6 w-6 rounded-full object-cover shrink-0">
+                        <span x-show="!authUser?.avatar" class="h-6 w-6 rounded-full bg-[#0b57d0] text-white text-[11px] font-bold flex items-center justify-center shrink-0" x-text="initials(authUser?.name || authUser?.username || 'S')"></span>
+                        <span class="hidden sm:inline truncate text-xs font-semibold text-[#001d35] dark:text-[#d3e3fd]" x-text="authUser?.sahaja_email || authUser?.username"></span>
+                    </button>
+
+                    <div
+                        x-show="showAccountMenu"
+                        x-cloak
+                        x-transition
+                        class="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-[#2d2e30] border border-[#e0e3e7] dark:border-[#3c4043] shadow-2xl p-3 z-50 space-y-2.5"
+                    >
+                        <div class="pb-2 border-b border-[#f1f3f4] dark:border-[#3c4043]">
+                            <div class="text-xs font-bold text-[#1f1f1f] dark:text-[#e3e3e3] truncate" x-text="authUser?.name || authUser?.username"></div>
+                            <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] truncate" x-text="authUser?.sahaja_email"></div>
+                            <div class="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                <span>Akun SAHAJA ID • Sinkron Server Aktif</span>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="logoutAccount()"
+                            class="w-full py-2 px-3 rounded-full text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-center transition cursor-pointer"
+                        >
+                            Keluar
+                        </button>
+                    </div>
+                </div>
+            </template>
 
             <!-- Mailbox Switcher (Mobile circular avatar / Desktop full pill) -->
             <div class="relative" @click.outside="showSwitcher = false">
@@ -523,10 +574,13 @@
                             >
                                 <option value="1h">1 jam</option>
                                 <option value="1d">1 hari</option>
-                                <option value="7d">7 hari</option>
-                                <option value="30d">30 hari</option>
-                                <option value="forever">Selamanya</option>
+                                <option value="7d" :disabled="!isLoggedIn" x-text="isLoggedIn ? '7 hari' : '7 hari (Khusus SAHAJA ID)'"></option>
+                                <option value="30d" :disabled="!isLoggedIn" x-text="isLoggedIn ? '30 hari' : '30 hari (Khusus SAHAJA ID)'"></option>
+                                <option value="forever" :disabled="!isLoggedIn" x-text="isLoggedIn ? 'Selamanya' : 'Selamanya (Khusus SAHAJA ID)'"></option>
                             </select>
+                            <p x-show="!isLoggedIn" class="mt-1.5 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+                                <a href="/auth/sahaja-id/redirect" class="text-[#0b57d0] dark:text-[#a8c7fa] font-semibold hover:underline">Masuk dengan SAHAJA ID</a> untuk masa aktif 7 hari–selamanya & sinkron lintas perangkat.
+                            </p>
                         </div>
 
                         <button
@@ -1135,10 +1189,14 @@
                 <select x-model="selectedLifespan" class="w-full h-10 rounded-xl border border-[#e0e3e7] dark:border-[#3c4043] bg-[#f6f8fc] dark:bg-[#1f1f1f] px-3 text-sm">
                     <option value="1h">1 jam</option>
                     <option value="1d">1 hari</option>
-                    <option value="7d">7 hari</option>
-                    <option value="30d">30 hari</option>
-                    <option value="forever">Selamanya</option>
+                    <option value="7d" :disabled="!isLoggedIn" x-text="isLoggedIn ? '7 hari' : '7 hari (Khusus SAHAJA ID)'"></option>
+                    <option value="30d" :disabled="!isLoggedIn" x-text="isLoggedIn ? '30 hari' : '30 hari (Khusus SAHAJA ID)'"></option>
+                    <option value="forever" :disabled="!isLoggedIn" x-text="isLoggedIn ? 'Selamanya' : 'Selamanya (Khusus SAHAJA ID)'"></option>
                 </select>
+                <div x-show="!isLoggedIn" class="mt-1.5 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+                    Butuh 7 hari–selamanya? <a href="/auth/sahaja-id/redirect" class="text-[#0b57d0] dark:text-[#a8c7fa] font-semibold hover:underline">Masuk dengan SAHAJA ID</a>.
+                </div>
+                <p x-show="generateError" x-cloak class="mt-1.5 text-xs text-red-600 dark:text-red-400" x-text="generateError"></p>
             </div>
 
             <div>

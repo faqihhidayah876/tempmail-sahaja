@@ -4,7 +4,7 @@
     "name": "module.esm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-gM2BONQf.css",
+    "file": "assets/app-DxJhtuJF.css",
     "name": "app",
     "names": [
       "app.css"
@@ -19,7 +19,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-TKGM7wgw.js",
+    "file": "assets/app-Dc25Pd1r.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

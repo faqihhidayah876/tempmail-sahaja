@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full" x-data="landingApp()" x-init="init()" :class="{ 'dark': darkMode }">
+<html lang="id" class="h-full overflow-x-hidden" x-data="landingApp()" x-init="init()" :class="{ 'dark': darkMode }">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#0b57d0">
     <meta name="description" content="SAHAJA Mail — Layanan email sementara bergaya Gmail dengan auto-extract OTP, Ringkasan AI, Share QR, dan proteksi Cloudflare Edge.">
     <title>SAHAJA Mail — Email Sementara, Pengalaman Kelas Enterprise</title>
@@ -52,9 +53,25 @@
                     </svg>
                 </button>
 
-                <a href="{{ route('home') }}" class="hidden sm:inline-flex items-center justify-center px-5 h-10 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm font-semibold shadow-sm hover:shadow transition">
-                    Buka Aplikasi
-                </a>
+                @auth
+                    <a href="{{ route('home') }}" class="hidden sm:inline-flex items-center gap-2 px-4 h-10 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-xs sm:text-sm font-semibold shadow-sm transition max-w-[240px]">
+                        <span class="truncate">Buka Aplikasi ({{ Auth::user()->username ? Auth::user()->username.'@sahaja-ai.my.id' : Auth::user()->email }})</span>
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}" class="hidden sm:inline">
+                        @csrf
+                        <button type="submit" class="px-3 h-10 rounded-full text-xs font-medium text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#f1f3f4] dark:hover:bg-[#1e293b] transition cursor-pointer">
+                            Keluar
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('home') }}" class="hidden sm:inline-flex items-center px-3.5 h-10 rounded-full text-sm font-medium text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#f1f3f4] dark:hover:bg-[#1e293b] transition">
+                        Coba Gratis
+                    </a>
+                    <a href="{{ route('auth.sahaja-id.redirect') }}" class="hidden sm:inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm font-semibold shadow-sm hover:shadow transition">
+                        <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-5 w-5 object-contain rounded-full bg-white p-0.5">
+                        <span>Masuk dengan SAHAJA ID</span>
+                    </a>
+                @endauth
 
                 <!-- Mobile Hamburger -->
                 <button
@@ -87,58 +104,82 @@
             <a href="#ekosistem" @click="mobileMenuOpen = false" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-[#f6f8fc] dark:hover:bg-[#1e293b]">Ekosistem</a>
             <a href="#faq" @click="mobileMenuOpen = false" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-[#f6f8fc] dark:hover:bg-[#1e293b]">FAQ</a>
             <a href="{{ route('admin.login') }}" @click="mobileMenuOpen = false" class="block px-3 py-2 rounded-xl text-sm font-medium text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#f6f8fc] dark:hover:bg-[#1e293b]">Admin Panel</a>
-            <div class="pt-2">
-                <a href="{{ route('home') }}" class="flex items-center justify-center w-full h-11 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm font-semibold">
-                    Gunakan SAHAJA Mail
-                </a>
+            <div class="pt-2 space-y-2">
+                @auth
+                    <a href="{{ route('home') }}" class="flex items-center justify-center w-full h-11 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm font-semibold">
+                        Buka Aplikasi ({{ Auth::user()->username ?: Auth::user()->name }})
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="w-full h-10 rounded-full border border-[#d0d7de] dark:border-[#3c4043] text-sm font-medium">Keluar</button>
+                    </form>
+                @else
+                    <a href="{{ route('auth.sahaja-id.redirect') }}" class="flex items-center justify-center gap-2 w-full h-11 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm font-semibold">
+                        <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-5 w-5 object-contain rounded-full bg-white p-0.5">
+                        <span>Masuk dengan SAHAJA ID</span>
+                    </a>
+                    <a href="{{ route('home') }}" class="flex items-center justify-center w-full h-10 rounded-full border border-[#d0d7de] dark:border-[#3c4043] text-sm font-semibold">
+                        Coba Gratis Tanpa Login
+                    </a>
+                @endauth
             </div>
         </div>
     </header>
 
     <!-- HERO SECTION -->
-    <section class="relative landing-mesh pt-14 pb-20 lg:pt-20 lg:pb-28 overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-12 lg:gap-14 items-center">
+    <section class="relative landing-mesh pt-10 pb-16 lg:pt-20 lg:pb-28 overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <!-- Left Copy -->
-            <div class="space-y-6">
+            <div class="space-y-5 sm:space-y-6 min-w-0 w-full">
 
-                <h1 class="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.1] text-[#1f1f1f] dark:text-white">
+                <h1 class="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.12] text-[#1f1f1f] dark:text-white break-words">
                     Email Sementara, Pengalaman <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#0b57d0] to-[#38bdf8]">Kelas Enterprise.</span>
                 </h1>
 
-                <p class="text-base sm:text-lg text-[#5f6368] dark:text-[#9aa0a6] leading-relaxed max-w-xl">
+                <p class="text-sm sm:text-lg text-[#5f6368] dark:text-[#9aa0a6] leading-relaxed max-w-xl break-words">
                     Buat alamat <strong class="text-[#1f1f1f] dark:text-white">&#64;{{ config('tempmail.domain') }}</strong> instan tanpa registrasi. Nikmati antarmuka mirip Gmail, deteksi OTP 1-klik, Ringkasan AI bersih, integrasi Cloud Sahaja, dan keamanan sandbox di edge Cloudflare.
                 </p>
 
-                <div class="flex flex-wrap items-center gap-3 pt-1">
-                    <a href="{{ route('home') }}" class="inline-flex items-center gap-2 px-7 h-12 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm sm:text-base font-semibold shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 transition">
-                        <span>Gunakan SAHAJA Mail — Gratis</span>
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-                    </a>
-                    <a href="#fitur" class="inline-flex items-center px-6 h-12 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white/80 dark:bg-[#181c25] hover:bg-[#f6f8fc] dark:hover:bg-[#2d2e30] text-sm font-semibold transition">
-                        Lihat Fitur
-                    </a>
+                <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                    @auth
+                        <a href="{{ route('home') }}" class="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm sm:text-base font-semibold shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 transition max-w-full">
+                            <span class="truncate">Buka Aplikasi ({{ Auth::user()->username ? Auth::user()->username.'@sahaja-ai.my.id' : Auth::user()->email }})</span>
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                        </a>
+                    @else
+                        <a href="{{ route('auth.sahaja-id.redirect') }}" class="inline-flex items-center justify-center gap-2.5 px-6 h-12 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white text-sm sm:text-base font-semibold shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 transition">
+                            <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-6 w-6 object-contain rounded-full bg-white p-0.5 shrink-0">
+                            <span>Masuk dengan SAHAJA ID</span>
+                        </a>
+                        <a href="{{ route('home') }}" class="inline-flex items-center justify-center px-6 h-12 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white/80 dark:bg-[#181c25] hover:bg-[#f6f8fc] dark:hover:bg-[#2d2e30] text-sm font-semibold transition">
+                            Coba Gratis Tanpa Login
+                        </a>
+                    @endauth
                 </div>
+                <p class="text-xs text-[#5f6368] dark:text-[#9aa0a6] leading-relaxed">
+                    Sinkronkan mailbox lintas perangkat &amp; buka masa aktif 7 hari hingga selamanya dengan <strong>SAHAJA ID</strong>.
+                </p>
 
                 <!-- Trust Mini Row -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#e8eaed] dark:border-[#2d2e30] text-xs font-medium text-[#5f6368] dark:text-[#9aa0a6]">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[#0b57d0] dark:text-[#60a5fa]">✓</span> 0 Registrasi
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">0 Registrasi</span>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[#0b57d0] dark:text-[#60a5fa]">✓</span> Auto-Extract OTP
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">Auto-Extract OTP</span>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[#0b57d0] dark:text-[#60a5fa]">✓</span> SAHAJA AI Ready
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">SAHAJA AI Ready</span>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[#0b57d0] dark:text-[#60a5fa]">✓</span> Cloudflare Edge
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-[#0b57d0] dark:text-[#60a5fa] shrink-0">✓</span> <span class="truncate">Cloudflare Edge</span>
                     </div>
                 </div>
             </div>
 
             <!-- Right Visual: Photo Backdrop + Live Gmail-like Product Mockup -->
-            <div class="relative">
-                <div class="relative rounded-3xl overflow-hidden shadow-2xl border border-[#e0e3e7] dark:border-[#2d2e30] bg-gradient-to-br from-[#0b57d0] via-[#1e3a8a] to-[#0f172a] p-4 sm:p-6">
+            <div class="relative min-w-0 w-full">
+                <div class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border border-[#e0e3e7] dark:border-[#2d2e30] bg-gradient-to-br from-[#0b57d0] via-[#1e3a8a] to-[#0f172a] p-3 sm:p-6">
                     <!-- High-res Unsplash Tech/Privacy Backdrop -->
                     <img
                         src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1200&q=80"
@@ -150,18 +191,18 @@
                     >
 
                     <!-- Browser Frame Mockup -->
-                    <div class="relative rounded-2xl bg-white dark:bg-[#1e1f20] shadow-2xl border border-white/20 overflow-hidden">
+                    <div class="relative rounded-xl sm:rounded-2xl bg-white dark:bg-[#1e1f20] shadow-2xl border border-white/20 overflow-hidden">
                         <!-- Fake Topbar -->
-                        <div class="h-11 px-3 bg-[#f6f8fc] dark:bg-[#1f1f1f] border-b border-[#e8eaed] dark:border-[#2d2e30] flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5">
+                        <div class="h-11 px-3 bg-[#f6f8fc] dark:bg-[#1f1f1f] border-b border-[#e8eaed] dark:border-[#2d2e30] flex items-center justify-between gap-2 min-w-0">
+                            <div class="flex items-center gap-1.5 shrink-0">
                                 <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
                             </div>
-                            <div class="flex-1 max-w-[220px] h-7 rounded-full bg-[#eaf1fb] dark:bg-[#2d2e30] px-3 flex items-center text-[11px] text-[#5f6368] dark:text-[#9aa0a6] truncate">
-                                tempmail.sahaja-ai.my.id/app
+                            <div class="hidden sm:flex flex-1 min-w-0 max-w-[220px] h-7 rounded-full bg-[#eaf1fb] dark:bg-[#2d2e30] px-3 items-center text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+                                <span class="truncate">tempmail.sahaja-ai.my.id/app</span>
                             </div>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">Auto-refresh 30s</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 shrink-0">Auto-refresh 30s</span>
                         </div>
 
                         <!-- Fake Inbox List -->
@@ -348,9 +389,9 @@
     </section>
 
     <!-- KEAMANAN & PRIVASI -->
-    <section id="keamanan" class="py-20 bg-[#f6f8fc] dark:bg-[#111827] border-y border-[#e8eaed] dark:border-[#1f2937]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-12 items-center">
-            <div class="reveal relative rounded-3xl overflow-hidden shadow-2xl border border-[#e0e3e7] dark:border-[#2d2e30] bg-gradient-to-br from-slate-900 to-blue-950 h-80 sm:h-96">
+    <section id="keamanan" class="py-20 bg-[#f6f8fc] dark:bg-[#111827] border-y border-[#e8eaed] dark:border-[#1f2937] overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
+            <div class="reveal relative min-w-0 w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border border-[#e0e3e7] dark:border-[#2d2e30] bg-gradient-to-br from-slate-900 to-blue-950 h-64 sm:h-96">
                 <img
                     src="https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1200&q=80"
                     alt="Keamanan jaringan dan isolasi sandbox SAHAJA Mail"
@@ -476,11 +517,21 @@
             <p class="mt-3 text-sm sm:text-base text-blue-100 max-w-xl mx-auto">
                 Langsung buka aplikasi SAHAJA Mail tanpa login. Mailbox lama di browser Anda tetap tersimpan otomatis.
             </p>
-            <div class="mt-7">
-                <a href="{{ route('home') }}" class="inline-flex items-center gap-2 px-8 h-12 rounded-full bg-white text-[#0b57d0] hover:bg-blue-50 font-bold text-sm sm:text-base shadow-lg transition">
-                    <span>Gunakan SAHAJA Mail Sekarang</span>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-                </a>
+            <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+                @auth
+                    <a href="{{ route('home') }}" class="inline-flex items-center gap-2 px-8 h-12 rounded-full bg-white text-[#0b57d0] hover:bg-blue-50 font-bold text-sm sm:text-base shadow-lg transition">
+                        <span>Buka Aplikasi Sekarang</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </a>
+                @else
+                    <a href="{{ route('auth.sahaja-id.redirect') }}" class="inline-flex items-center gap-2.5 px-7 h-12 rounded-full bg-white text-[#0b57d0] hover:bg-blue-50 font-bold text-sm sm:text-base shadow-lg transition">
+                        <img src="https://cdn.dbimg.app/O7azLAxM.png" alt="auth sahaja.png" class="h-6 w-6 object-contain">
+                        <span>Masuk dengan SAHAJA ID</span>
+                    </a>
+                    <a href="{{ route('home') }}" class="inline-flex items-center px-6 h-12 rounded-full border border-white/40 text-white hover:bg-white/10 font-semibold text-sm sm:text-base transition">
+                        Coba Gratis Tanpa Login
+                    </a>
+                @endauth
             </div>
         </div>
     </section>

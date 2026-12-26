@@ -42,8 +42,12 @@
             </div>
         </div>
         <div>
-            <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6]">IP / Visibility</div>
-            <div class="font-medium">{{ $mailbox->ip_created ?? '-' }} · {{ $mailbox->visibility }}</div>
+            <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6]">Pemilik / Visibility</div>
+            <div class="font-medium">
+                {{ $mailbox->user ? ($mailbox->user->sahaja_email ?: $mailbox->user->username ?: $mailbox->user->email) : 'Guest' }}
+                · {{ $mailbox->visibility }}
+            </div>
+            <div class="text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">IP: {{ $mailbox->ip_created ?? '-' }}</div>
         </div>
         <div>
             <div class="text-xs text-[#5f6368] dark:text-[#9aa0a6]">Emails Loaded</div>

@@ -796,4 +796,153 @@ class TempmailTest extends TestCase
         $this->actingAs($admin)->get('/admin/lookup-logs')->assertOk();
         $this->actingAs($admin)->get('/admin/compose')->assertOk();
     }
+
+    // ==================== v3.2 SSO SAHAJA ID Feature Tests ====================
+
+    public function test_sahaja_id_oauth_redirect_sets_state_and_redirects(): void
+    {
+        config([
+            'sahaja_id.client_id' => 'client-test-123',
+            'sahaja_id.redirect_uri' => 'https://tempmail.sahaja-ai.my.id/auth/sahaja-id/callback',
+            'sahaja_id.authorize_url' => 'https://auth.sahaja-ai.my.id/oauth/authorize',
+        ]);
+
+        $response = $this->get('/auth/sahaja-id/redirect');
+        $response->assertStatus(302);
+
+        $location = (string) $response->headers->get('Location');
+        $this->assertStringStartsWith('https://auth.sahaja-ai.my.id/oauth/authorize?', $location);
+        $this->assertStringContainsString('client_id=client-test-123', $location);
+        $this->assertStringContainsString('response_type=code', $location);
+        $this->assertStringContainsString('state=', $location);
+        $this->assertNotEmpty(session('sahaja_id_oauth_state'));
+    }
+
+    public function test_sahaja_id_oauth_callback_creates_user_and_logs_in_or_rejects_bad_state(): void
+    {
+        config([
+            'sahaja_id.client_id' => 'client-test-123',
+            'sahaja_id.client_secret' => 'secret-xyz',
+            'sahaja_id.redirect_uri' => 'https://tempmail.sahaja-ai.my.id/auth/sahaja-id/callback',
+            'sahaja_id.token_url' => 'https://auth.sahaja-ai.my.id/oauth/token',
+            'sahaja_id.userinfo_url' => 'https://auth.sahaja-ai.my.id/api/user',
+        ]);
+
+        // Invalid state -> /app?login=failed
+        $this->withSession(['sahaja_id_oauth_state' => 'valid-state-123'])
+            ->get('/auth/sahaja-id/callback?state=wrong&code=abc')
+            ->assertRedirect('/app?login=failed');
+
+        Http::fake([
+            'https://auth.sahaja-ai.my.id/oauth/token' => Http::response([
+                'access_token' => 'tok_access_123',
+                'refresh_token' => 'tok_refresh_456',
+                'expires_in' => 3600,
+            ], 200),
+            'https://auth.sahaja-ai.my.id/api/user' => Http::response([
+                'id' => 77,
+                'name' => 'Faqih SSO',
+                'username' => 'faqihsso',
+                'sahaja_email' => 'faqihsso@sahaja-ai.my.id',
+                'email' => 'faqihsso@gmail.com',
+                'avatar' => 'https://example.test/avatar.png',
+                'is_admin' => true, // must NOT auto-grant admin
+            ], 200),
+        ]);
+
+        $this->withSession(['sahaja_id_oauth_state' => 'valid-state-123'])
+            ->get('/auth/sahaja-id/callback?state=valid-state-123&code=auth-code-999')
+            ->assertRedirect('/app?login=success');
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'provider' => 'sahaja_id',
+            'provider_user_id' => '77',
+            'username' => 'faqihsso',
+            'sahaja_email' => 'faqihsso@sahaja-ai.my.id',
+            'is_admin' => false,
+        ]);
+
+        // Non-admin SSO user must be blocked from /admin
+        $this->get('/admin')->assertRedirect('/admin/login');
+    }
+
+    public function test_guest_vs_logged_in_lifespan_limits_and_user_ownership(): void
+    {
+        // Guest blocked from 7d / 30d / forever
+        $this->postJson('/api/mailbox/generate', ['lifespan' => '7d'])
+            ->assertStatus(422)
+            ->assertJsonPath('error', 'login_required_for_this_lifespan');
+
+        $this->postJson('/api/mailbox/generate', ['lifespan' => 'forever'])
+            ->assertStatus(422)
+            ->assertJsonPath('error', 'login_required_for_this_lifespan');
+
+        // Guest allowed 1h & 1d
+        $this->postJson('/api/mailbox/generate', ['lifespan' => '1d'])->assertCreated();
+
+        // Logged-in user allowed 7d / 30d / forever and user_id populated
+        $user = User::factory()->create([
+            'provider' => 'sahaja_id',
+            'provider_user_id' => '88',
+            'username' => 'member88',
+            'sahaja_email' => 'member88@sahaja-ai.my.id',
+            'is_admin' => false,
+        ]);
+
+        $gen = $this->actingAs($user)
+            ->postJson('/api/mailbox/generate', ['lifespan' => 'forever'])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('mailboxes', [
+            'id' => $gen->json('id'),
+            'user_id' => $user->id,
+            'lifespan' => 'forever',
+        ]);
+    }
+
+    public function test_user_mailboxes_claim_delete_and_logout(): void
+    {
+        $userA = User::factory()->create(['is_admin' => false]);
+        $userB = User::factory()->create(['is_admin' => false]);
+
+        $guestBox = MailboxService::generate('1d');
+        $boxB = MailboxService::generate('1d', null, [], $userB->id);
+
+        // Claim guestBox succeeds, boxB skipped
+        $this->actingAs($userA)
+            ->postJson('/api/mailbox/claim', ['tokens' => [$guestBox->token, $boxB->token]])
+            ->assertOk()
+            ->assertJsonCount(1, 'claimed')
+            ->assertJsonPath('claimed.0.token', $guestBox->token);
+
+        $this->assertSame($userA->id, $guestBox->fresh()->user_id);
+        $this->assertSame($userB->id, $boxB->fresh()->user_id);
+
+        // User A only sees own mailboxes
+        $this->actingAs($userA)
+            ->getJson('/api/user/mailboxes')
+            ->assertOk()
+            ->assertJsonCount(1, 'mailboxes')
+            ->assertJsonPath('mailboxes.0.id', $guestBox->id);
+
+        // User A cannot delete User B's mailbox
+        $this->actingAs($userA)
+            ->deleteJson('/api/user/mailboxes/'.$boxB->id)
+            ->assertStatus(403);
+
+        // User A can delete own mailbox
+        $this->actingAs($userA)
+            ->deleteJson('/api/user/mailboxes/'.$guestBox->id)
+            ->assertNoContent();
+        $this->assertDatabaseMissing('mailboxes', ['id' => $guestBox->id]);
+
+        // Logout clears session -> /api/user/mailboxes returns 401
+        $this->actingAs($userA)
+            ->postJson('/logout')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->getJson('/api/user/mailboxes')->assertStatus(401);
+    }
 }

@@ -11,6 +11,8 @@ use App\Services\MailboxService;
 use App\Services\MailOutboundService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -27,9 +29,23 @@ class MailboxController extends Controller
             'prefix_alias' => ['nullable', 'string', 'max:12'],
         ]);
 
-        $mailbox = MailboxService::generate($validated['lifespan'], $request->ip(), $validated);
+        $isLoggedIn = Auth::check();
+        if (! $isLoggedIn && ! in_array($validated['lifespan'], MailboxService::GUEST_LIFESPANS, true)) {
+            return response()->json([
+                'error' => 'login_required_for_this_lifespan',
+                'message' => 'Masuk dengan SAHAJA ID untuk masa aktif lebih lama dan sinkron lintas perangkat.',
+            ], 422);
+        }
+
+        $mailbox = MailboxService::generate(
+            $validated['lifespan'],
+            $request->ip(),
+            $validated,
+            $isLoggedIn ? (int) Auth::id() : null
+        );
 
         return response()->json([
+            'id' => $mailbox->id,
             'token' => $mailbox->token,
             'address' => $mailbox->address,
             'local_part' => $mailbox->local_part,
@@ -327,6 +343,84 @@ class MailboxController extends Controller
         );
 
         return response()->json($result, $result['success'] ? 201 : 200);
+    }
+
+    public function userMailboxes(): JsonResponse
+    {
+        if (! Auth::check()) {
+            return response()->json(['error' => 'unauthenticated'], 401);
+        }
+
+        $mailboxes = Mailbox::where('user_id', Auth::id())
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get()
+            ->map(function (Mailbox $m) {
+                $unread = $m->emails()->where('is_deleted', false)->where('is_sent', false)->where('is_read', false)->count();
+                $total = $m->emails()->where('is_deleted', false)->where('is_sent', false)->count();
+
+                return [
+                    'id' => $m->id,
+                    'token' => $m->token,
+                    'address' => $m->address,
+                    'local_part' => $m->local_part,
+                    'lifespan' => $m->lifespan,
+                    'visibility' => $m->visibility,
+                    'expires_at' => $m->expires_at?->toIso8601String(),
+                    'created_at' => $m->created_at?->toIso8601String(),
+                    'is_expired' => $m->isExpired(),
+                    'unread' => $unread,
+                    'total' => $total,
+                ];
+            })
+            ->values();
+
+        return response()->json(['mailboxes' => $mailboxes]);
+    }
+
+    public function claim(Request $request): JsonResponse
+    {
+        if (! Auth::check()) {
+            return response()->json(['error' => 'unauthenticated'], 401);
+        }
+
+        $validated = $request->validate([
+            'tokens' => ['required', 'array', 'max:50'],
+            'tokens.*' => ['string', 'max:64'],
+        ]);
+
+        $claimed = [];
+        foreach (array_unique($validated['tokens']) as $token) {
+            $mailbox = Mailbox::where('token', $token)
+                ->whereNull('user_id')
+                ->first();
+
+            if ($mailbox && ! $mailbox->isExpired()) {
+                $mailbox->update(['user_id' => Auth::id()]);
+                $claimed[] = [
+                    'token' => $mailbox->token,
+                    'address' => $mailbox->address,
+                ];
+            }
+        }
+
+        return response()->json(['claimed' => $claimed]);
+    }
+
+    public function destroyUserMailbox(Mailbox $mailbox): Response|JsonResponse
+    {
+        if (! Auth::check()) {
+            return response()->json(['error' => 'unauthenticated'], 401);
+        }
+
+        if ((int) $mailbox->user_id !== (int) Auth::id()) {
+            return response()->json(['error' => 'forbidden'], 403);
+        }
+
+        MailboxService::cleanupAttachmentsForMailbox($mailbox->id);
+        $mailbox->delete();
+
+        return response()->noContent();
     }
 
     public function sendInternal(Request $request): JsonResponse
