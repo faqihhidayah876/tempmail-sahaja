@@ -245,6 +245,21 @@ class MailboxService
     }
 
     /**
+     * Idempotent helper to ensure permanent mailbox {username}@domain exists for an SSO user.
+     */
+    public static function ensurePermanentMailboxForUser(?User $user): ?Mailbox
+    {
+        if (! $user || $user->provider !== 'sahaja_id' || empty($user->username)) {
+            return null;
+        }
+
+        $ip = app()->runningInConsole() ? '127.0.0.1' : (request()?->ip() ?? '127.0.0.1');
+        $result = self::ensurePermanentMailbox($user, $ip);
+
+        return $result['mailbox'];
+    }
+
+    /**
      * Ensure permanent mailbox {username}@domain exists for an SSO user.
      *
      * @return array{mailbox: ?Mailbox, created: bool, conflict: bool}

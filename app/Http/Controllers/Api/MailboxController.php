@@ -352,14 +352,23 @@ class MailboxController extends Controller
             return response()->json(['error' => 'unauthenticated'], 401);
         }
 
-        $mailboxes = Mailbox::where('user_id', Auth::id())
+        $user = Auth::user();
+        MailboxService::ensurePermanentMailboxForUser($user);
+
+        $mailboxes = Mailbox::where('user_id', $user->id)
+            ->withCount([
+                'emails as unread_count' => function ($q) {
+                    $q->where('is_deleted', false)->where('is_sent', false)->where('is_read', false);
+                },
+                'emails as total_count' => function ($q) {
+                    $q->where('is_deleted', false)->where('is_sent', false);
+                },
+            ])
+            ->orderByDesc('is_permanent')
             ->orderByDesc('created_at')
             ->limit(100)
             ->get()
             ->map(function (Mailbox $m) {
-                $unread = $m->emails()->where('is_deleted', false)->where('is_sent', false)->where('is_read', false)->count();
-                $total = $m->emails()->where('is_deleted', false)->where('is_sent', false)->count();
-
                 return [
                     'id' => $m->id,
                     'token' => $m->token,
@@ -371,8 +380,8 @@ class MailboxController extends Controller
                     'expires_at' => $m->expires_at?->toIso8601String(),
                     'created_at' => $m->created_at?->toIso8601String(),
                     'is_expired' => $m->isExpired(),
-                    'unread' => $unread,
-                    'total' => $total,
+                    'unread' => (int) ($m->unread_count ?? 0),
+                    'total' => (int) ($m->total_count ?? 0),
                 ];
             })
             ->values();

@@ -13,6 +13,10 @@ class AuthController extends Controller
     {
         $user = Auth::user();
 
+        if ($user && $user->provider === 'sahaja_id') {
+            MailboxService::ensurePermanentMailboxForUser($user);
+        }
+
         return response()->json([
             'authenticated' => $user !== null,
             'user' => $user ? [

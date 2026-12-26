@@ -1148,4 +1148,109 @@ class TempmailTest extends TestCase
             ->assertStatus(404)
             ->assertJsonPath('error', 'mailbox_not_found');
     }
+
+    // ==================== v3.4.1 Hotfix Tests ====================
+
+    public function test_auth_me_auto_provisions_permanent_mailbox_for_existing_sso_user(): void
+    {
+        $ssoUser = User::factory()->create([
+            'provider' => 'sahaja_id',
+            'provider_user_id' => '707',
+            'username' => 'qihh',
+            'sahaja_email' => 'qihh@sahaja-ai.my.id',
+            'is_admin' => false,
+        ]);
+
+        $this->assertDatabaseMissing('mailboxes', ['local_part' => 'qihh']);
+
+        $this->actingAs($ssoUser)
+            ->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('authenticated', true)
+            ->assertJsonPath('user.username', 'qihh');
+
+        $this->assertDatabaseHas('mailboxes', [
+            'local_part' => 'qihh',
+            'address' => 'qihh@sahaja-ai.my.id',
+            'user_id' => $ssoUser->id,
+            'is_permanent' => true,
+            'lifespan' => 'forever',
+        ]);
+    }
+
+    public function test_user_mailboxes_returns_token_counts_and_orders_permanent_first(): void
+    {
+        $ssoUser = User::factory()->create([
+            'provider' => 'sahaja_id',
+            'provider_user_id' => '808',
+            'username' => 'qihh2',
+            'sahaja_email' => 'qihh2@sahaja-ai.my.id',
+            'is_admin' => false,
+        ]);
+
+        // Create a temporary mailbox first (newer or existing)
+        $tempBox = MailboxService::generate('7d', null, [], $ssoUser->id);
+
+        // Calling /api/user/mailboxes auto-provisions permanent mailbox & orders it first
+        $resp = $this->actingAs($ssoUser)
+            ->getJson('/api/user/mailboxes')
+            ->assertOk();
+
+        $list = $resp->json('mailboxes');
+        $this->assertCount(2, $list);
+        $this->assertTrue($list[0]['is_permanent']);
+        $this->assertSame('qihh2@sahaja-ai.my.id', $list[0]['address']);
+        $this->assertNotEmpty($list[0]['token']);
+        $this->assertSame(0, $list[0]['unread']);
+        $this->assertSame(0, $list[0]['total']);
+        $this->assertSame($tempBox->address, $list[1]['address']);
+        $this->assertFalse($list[1]['is_permanent']);
+
+        // Add 2 inbox emails (1 unread, 1 read) + 1 sent email to permanent mailbox
+        $permBox = Mailbox::where('local_part', 'qihh2')->firstOrFail();
+        TempEmail::create([
+            'mailbox_id' => $permBox->id,
+            'recipient_email' => $permBox->address,
+            'subject' => 'Unread 1',
+            'size_kb' => 1,
+            'is_read' => false,
+            'is_sent' => false,
+            'received_at' => now(),
+        ]);
+        TempEmail::create([
+            'mailbox_id' => $permBox->id,
+            'recipient_email' => $permBox->address,
+            'subject' => 'Read 1',
+            'size_kb' => 1,
+            'is_read' => true,
+            'is_sent' => false,
+            'received_at' => now(),
+        ]);
+        TempEmail::create([
+            'mailbox_id' => $permBox->id,
+            'recipient_email' => 'other@sahaja-ai.my.id',
+            'subject' => 'Sent 1',
+            'size_kb' => 1,
+            'is_read' => true,
+            'is_sent' => true,
+            'received_at' => now(),
+        ]);
+
+        $this->actingAs($ssoUser)
+            ->getJson('/api/user/mailboxes')
+            ->assertOk()
+            ->assertJsonPath('mailboxes.0.unread', 1)
+            ->assertJsonPath('mailboxes.0.total', 2);
+
+        // Logout and re-login preserves permanent mailbox, and purge does not delete it
+        $this->actingAs($ssoUser)->postJson('/logout')->assertOk();
+        Artisan::call('tempmail:purge');
+
+        $this->assertDatabaseHas('mailboxes', ['id' => $permBox->id, 'is_permanent' => true]);
+        $this->actingAs($ssoUser)
+            ->getJson('/api/user/mailboxes')
+            ->assertOk()
+            ->assertJsonPath('mailboxes.0.address', 'qihh2@sahaja-ai.my.id')
+            ->assertJsonPath('mailboxes.0.token', $permBox->token);
+    }
 }

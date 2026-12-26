@@ -107,9 +107,9 @@
                 >
                     <span
                         class="h-7 w-7 md:h-6 md:w-6 rounded-full bg-[#1a73e8] text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
-                        x-text="activeToken ? initials(mailboxInfo?.address || activeMailbox()?.address || 'M') : 'M'"
+                        x-text="(authReady && activeToken) ? initials(mailboxInfo?.address || activeMailbox()?.address || 'M') : 'M'"
                     ></span>
-                    <span class="hidden md:inline truncate text-[14px] font-medium text-[#1f1f1f] dark:text-[#e3e3e3]" x-text="mailboxInfo?.address || activeMailbox()?.address || 'Pilih Mailbox'"></span>
+                    <span class="hidden md:inline truncate text-[14px] font-medium text-[#1f1f1f] dark:text-[#e3e3e3]" x-text="(authReady && activeToken) ? (mailboxInfo?.address || activeMailbox()?.address || 'Memuat...') : 'Pilih Mailbox'"></span>
                     <span
                         x-show="(mailboxInfo?.counts?.unread || 0) > 0"
                         x-cloak
@@ -241,7 +241,7 @@
                     >
                         <img x-show="authUser?.avatar" :src="authUser?.avatar" alt="" class="h-8 w-8 rounded-full object-cover shrink-0">
                         <span x-show="!authUser?.avatar" class="h-8 w-8 rounded-full bg-[#0b57d0] text-white text-xs font-bold flex items-center justify-center shrink-0" x-text="initials(authUser?.name || authUser?.username || 'S')"></span>
-                        <span class="hidden md:inline truncate max-w-[150px] text-xs font-semibold text-[#001d35] dark:text-[#d3e3fd]" x-text="authUser?.sahaja_email || authUser?.username"></span>
+                        <span class="hidden md:inline truncate max-w-[140px] text-xs font-semibold text-[#001d35] dark:text-[#d3e3fd]" x-text="authUser?.name || authUser?.username || authUser?.sahaja_email"></span>
                         <svg class="w-3.5 h-3.5 text-[#5f6368] dark:text-[#c4c7c5] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                         </svg>
@@ -373,19 +373,19 @@
                 </button>
             </div>
 
-            <!-- Primary Actions (Gmail Compose + Mailbox Baru + Cek Inbox) -->
+            <!-- Primary Actions (Gmail Compose "Tulis" + Mailbox Baru + Cek Inbox) -->
             <div class="px-3 pt-2 pb-3 flex flex-col gap-2 shrink-0" :class="sidebarCollapsed && 'md:px-2 md:items-center'">
                 <button
                     type="button"
-                    @click="activeToken ? openCompose() : (showGenerateModal = true, showMobileSidebar = false)"
-                    :title="activeToken ? 'Tulis Email' : 'Mailbox Baru'"
+                    @click="openCompose()"
+                    title="Tulis Email"
                     class="inline-flex items-center gap-3 h-14 px-5 rounded-2xl bg-[#c2e7ff] dark:bg-[#004a77] text-[#001d35] dark:text-[#d3e3fd] font-semibold text-[15px] shadow-sm hover:shadow-md hover:bg-[#a8d8ff] dark:hover:bg-[#0b57d0] dark:hover:text-white transition w-fit min-w-[148px] cursor-pointer"
                     :class="sidebarCollapsed && 'md:w-12 md:h-12 md:min-w-0 md:px-0 md:justify-center md:rounded-full'"
                 >
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
                     </svg>
-                    <span :class="sidebarCollapsed && 'md:hidden'" x-text="activeToken ? 'Tulis' : 'Mailbox Baru'"></span>
+                    <span :class="sidebarCollapsed && 'md:hidden'">Tulis</span>
                 </button>
 
                 <div class="flex items-center gap-1.5" :class="sidebarCollapsed && 'md:flex-col md:w-full'">
@@ -393,20 +393,20 @@
                         type="button"
                         @click="showGenerateModal = true; showMobileSidebar = false"
                         title="Buat Mailbox Baru"
-                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center justify-center gap-1 transition cursor-pointer"
+                        class="flex-1 h-9 px-2.5 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap"
                         :class="sidebarCollapsed && 'md:flex-none md:w-10 md:h-10 md:px-0'"
                     >
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                        <span :class="sidebarCollapsed && 'md:hidden'">Mailbox</span>
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        <span :class="sidebarCollapsed && 'md:hidden'">Mailbox Baru</span>
                     </button>
                     <button
                         type="button"
                         @click="showLookupModal = true; showMobileSidebar = false"
                         title="Cek Inbox via Alamat"
-                        class="flex-1 h-9 px-3 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center justify-center gap-1 transition cursor-pointer"
+                        class="flex-1 h-9 px-2.5 rounded-full border border-[#d0d7de] dark:border-[#3c4043] bg-white dark:bg-[#2d2e30] hover:bg-[#eaf1fb] dark:hover:bg-[#3c4043] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap"
                         :class="sidebarCollapsed && 'md:flex-none md:w-10 md:h-10 md:px-0'"
                     >
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
                         <span :class="sidebarCollapsed && 'md:hidden'">Cek Inbox</span>
                     </button>
                 </div>
@@ -618,8 +618,19 @@
         <!-- Main Content Card -->
         <main class="flex-1 min-w-0 bg-white dark:bg-[#1e1f20] md:rounded-tl-2xl md:shadow-sm overflow-hidden flex overflow-x-hidden">
 
-            <!-- Onboarding Card (when no mailbox exists) -->
-            <template x-if="!activeToken">
+            <!-- Initial Auth/Sync Loading State -->
+            <template x-if="!authReady">
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center text-[#5f6368] dark:text-[#9aa0a6]">
+                    <svg class="w-7 h-7 animate-spin text-[#0b57d0] dark:text-[#a8c7fa] mb-3" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <p class="text-xs font-medium">Menyiapkan mailbox Anda...</p>
+                </div>
+            </template>
+
+            <!-- Onboarding Card (only when auth/sync finished and no mailbox exists) -->
+            <template x-if="authReady && !loading && mailboxes.length === 0 && !activeToken">
                 <div class="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-y-auto gmail-scroll">
                     <div class="max-w-md w-full mx-auto rounded-2xl border border-[#e0e3e7] dark:border-[#3c4043] bg-white dark:bg-[#1e1f20] shadow-lg p-6 sm:p-8 text-center">
                         <div class="h-24 flex items-center justify-center overflow-hidden mb-3">
@@ -681,7 +692,7 @@
             </template>
 
             <!-- Active Mailbox Workspace -->
-            <template x-if="activeToken">
+            <template x-if="authReady && activeToken">
                 <div class="flex-1 min-w-0 flex overflow-hidden">
 
                     <!-- Mail List Column -->

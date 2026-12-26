@@ -139,7 +139,7 @@ class SahajaIdAuthController extends Controller
             $request->session()->regenerate();
 
             // Auto-provision permanent mailbox {username}@sahaja-ai.my.id
-            MailboxService::ensurePermanentMailbox($user, $request->ip());
+            MailboxService::ensurePermanentMailboxForUser($user);
 
             return redirect('/app?login=success');
         } catch (Throwable) {

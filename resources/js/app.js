@@ -141,45 +141,40 @@ window.mailApp = () => ({
             window.history.replaceState({}, '', '/app');
         }
 
-        await this.checkAuth();
+        try {
+            await this.checkAuth();
 
-        if (this.isLoggedIn) {
-            // Claim any guest mailboxes stored in localStorage
-            this.loadMailboxes();
-            if (this.mailboxes.length > 0) {
-                const guestTokens = this.mailboxes.map((m) => m.token).filter(Boolean);
-                if (guestTokens.length > 0) {
-                    await this.claimGuestMailboxes(guestTokens);
+            if (this.isLoggedIn) {
+                // Claim any guest mailboxes stored in localStorage
+                this.loadMailboxes();
+                if (this.mailboxes.length > 0) {
+                    const guestTokens = this.mailboxes.map((m) => m.token).filter(Boolean);
+                    if (guestTokens.length > 0) {
+                        await this.claimGuestMailboxes(guestTokens);
+                    }
+                    localStorage.removeItem(STORAGE_KEY);
                 }
-                localStorage.removeItem(STORAGE_KEY);
-            }
 
-            await this.syncUserMailboxes();
-            this.activeToken = localStorage.getItem(ACTIVE_KEY);
-            if (!this.mailboxes.length) {
-                this.activeToken = null;
-                localStorage.removeItem(ACTIVE_KEY);
-                return;
-            }
-            if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
-                const firstActive = this.mailboxes.find((m) => !m.is_expired && !this.isMailboxExpired(m)) || this.mailboxes[0];
-                this.activeToken = firstActive.token;
-                localStorage.setItem(ACTIVE_KEY, this.activeToken);
-            }
-        } else {
-            this.loadMailboxes();
-            this.activeToken = localStorage.getItem(ACTIVE_KEY);
+                this.activeToken = localStorage.getItem(ACTIVE_KEY);
+                await this.syncUserMailboxes({ selectIfEmpty: true });
+            } else {
+                this.loadMailboxes();
+                this.activeToken = localStorage.getItem(ACTIVE_KEY);
 
-            if (!this.mailboxes.length) {
-                this.activeToken = null;
-                localStorage.removeItem(ACTIVE_KEY);
-                return;
+                if (!this.mailboxes.length) {
+                    this.activeToken = null;
+                    localStorage.removeItem(ACTIVE_KEY);
+                } else if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
+                    this.activeToken = this.mailboxes[0].token;
+                    localStorage.setItem(ACTIVE_KEY, this.activeToken);
+                }
             }
+        } finally {
+            this.authReady = true;
+        }
 
-            if (!this.activeToken || !this.mailboxes.find((m) => m.token === this.activeToken)) {
-                this.activeToken = this.mailboxes[0].token;
-                localStorage.setItem(ACTIVE_KEY, this.activeToken);
-            }
+        if (!this.activeToken) {
+            return;
         }
 
         const ok = await this.loadMailboxInfo({ silent: false });
@@ -205,8 +200,6 @@ window.mailApp = () => ({
         } catch {
             this.isLoggedIn = false;
             this.authUser = null;
-        } finally {
-            this.authReady = true;
         }
     },
 
@@ -227,19 +220,52 @@ window.mailApp = () => ({
         }
     },
 
-    async syncUserMailboxes() {
+    async syncUserMailboxes({ selectIfEmpty = false } = {}) {
         if (!this.isLoggedIn) return;
         try {
             const res = await fetch('/api/user/mailboxes', {
                 credentials: 'same-origin',
-                headers: { Accept: 'application/json' },
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': this.csrfToken(),
+                },
             });
             if (res.ok) {
                 const data = await res.json();
-                this.mailboxes = (data.mailboxes || []).map((m) => ({
-                    ...m,
-                    expired: Boolean(m.is_expired),
-                }));
+                const rawList = data.mailboxes || data.data || [];
+                const mapped = rawList
+                    .filter((m) => m && m.token)
+                    .map((m) => ({
+                        id: m.id,
+                        token: m.token,
+                        address: m.address,
+                        local_part: m.local_part,
+                        lifespan: m.lifespan,
+                        visibility: m.visibility || 'public',
+                        expires_at: m.expires_at,
+                        created_at: m.created_at,
+                        is_permanent: Boolean(m.is_permanent),
+                        is_expired: Boolean(m.is_expired),
+                        expired: Boolean(m.is_expired),
+                        unread: Number(m.unread ?? 0),
+                        total: Number(m.total ?? 0),
+                    }));
+
+                this.mailboxes = mapped;
+
+                if (selectIfEmpty) {
+                    if (!mapped.length) {
+                        this.activeToken = null;
+                        localStorage.removeItem(ACTIVE_KEY);
+                    } else if (!this.activeToken || !mapped.find((m) => m.token === this.activeToken)) {
+                        const preferred =
+                            mapped.find((m) => m.is_permanent) ||
+                            mapped.find((m) => !m.is_expired && !this.isMailboxExpired(m)) ||
+                            mapped[0];
+                        this.activeToken = preferred.token;
+                        localStorage.setItem(ACTIVE_KEY, this.activeToken);
+                    }
+                }
             }
         } catch {
             // ignore
@@ -315,6 +341,7 @@ window.mailApp = () => ({
     },
 
     saveMailboxes() {
+        if (this.isLoggedIn) return;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.mailboxes));
     },
 
@@ -1072,10 +1099,26 @@ window.mailApp = () => ({
         }
     },
 
-    openCompose(prefillTo = '') {
+    async openCompose(prefillTo = '') {
         if (!this.activeToken) {
-            this.showGenerateModal = true;
-            return;
+            const preferred = this.mailboxes.find((m) => m.is_permanent) || this.mailboxes[0];
+            if (preferred?.token) {
+                await this.switchMailbox(preferred.token);
+            } else {
+                this.showMobileSidebar = false;
+                this.showMobileFabMenu = false;
+                this.askConfirm({
+                    title: 'Buat Mailbox Terlebih Dahulu',
+                    message: 'Anda perlu memiliki minimal satu mailbox aktif sebelum dapat menulis dan mengirim email.',
+                    confirmText: 'Buat Mailbox Baru',
+                    cancelText: 'Batal',
+                    danger: false,
+                    onConfirm: () => {
+                        this.showGenerateModal = true;
+                    },
+                });
+                return;
+            }
         }
         if (prefillTo) this.composeTo = prefillTo;
         this.composeError = '';
